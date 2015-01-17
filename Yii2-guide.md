@@ -12092,4 +12092,10575 @@ As an example, let's show the migration for creating a news table.
 
 use yii\db\Schema;
 
-class m10
+class m101129_185401_create_news_table extends \yii\db\Migration
+{
+    public function up()
+    {
+        $this->createTable('news', [
+            'id' => 'pk',
+            'title' => Schema::TYPE_STRING . ' NOT NULL',
+            'content' => Schema::TYPE_TEXT,
+        ]);
+    }
+
+    public function down()
+    {
+        $this->dropTable('news');
+    }
+
+}
+```
+
+The base class [[\yii\db\Migration]] exposes a database connection via the `db`
+property. You can use it for manipulating data and the schema of a database.
+
+The column types used in this example are abstract types that will be replaced
+by Yii with the corresponding types depending on your database management system.
+You can use them to write database independent migrations.
+For example `pk` will be replaced by `int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY`
+for MySQL and `integer PRIMARY KEY AUTOINCREMENT NOT NULL` for sqlite.
+See documentation of [[yii\db\QueryBuilder::getColumnType()]] for more details and a list
+of available types. You may also use the constants defined in [[yii\db\Schema]] to
+define column types.
+
+> Note: You can add constraints and other custom table options at the end of the table description by
+> specifying them as a simple string. For example, in the above migration, after the `content` attribute definition
+> you can write `'CONSTRAINT ...'` or other custom options.
+
+
+Transactional Migrations
+------------------------
+
+While performing complex DB migrations, we usually want to make sure that each
+migration succeeds or fail as a whole so that the database maintains its
+consistency and integrity. In order to achieve this goal, we can exploit
+DB transactions. We use the special methods `safeUp` and `safeDown` for these purposes.
+
+```php
+
+use yii\db\Schema;
+
+class m101129_185401_create_news_table extends \yii\db\Migration
+{
+    public function safeUp()
+    {
+        $this->createTable('news', [
+            'id' => 'pk',
+            'title' => Schema::TYPE_STRING . ' NOT NULL',
+            'content' => Schema::TYPE_TEXT,
+        ]);
+
+        $this->createTable('user', [
+            'id' => 'pk',
+            'login' => Schema::TYPE_STRING . ' NOT NULL',
+            'password' => Schema::TYPE_STRING . ' NOT NULL',
+        ]);
+    }
+
+    public function safeDown()
+    {
+        $this->dropTable('news');
+        $this->dropTable('user');
+    }
+
+}
+```
+
+When your code uses more then one query it is recommended to use `safeUp` and `safeDown`.
+
+> Note: Not all DBMS support transactions. And some DB queries cannot be put
+> into a transaction. In this case, you will have to implement `up()` and
+> `down()`, instead. In the case of MySQL, some SQL statements may cause
+> [implicit commit](http://dev.mysql.com/doc/refman/5.1/en/implicit-commit.html).
+
+
+Applying Migrations
+-------------------
+
+To apply all available new migrations (i.e., make the local database up-to-date),
+run the following command:
+
+```
+yii migrate
+```
+
+The command will show the list of all new migrations. If you confirm you want to apply
+the migrations, it will run the `up()` method in every new migration class, one
+after another, in the order of the timestamp value in the class name.
+
+After applying a migration, the migration tool will keep a record in a database
+table named `migration`. This allows the tool to identify which migrations
+have been applied and which have not. If the `migration` table does not exist,
+the tool will automatically create it in the database specified by the `db`
+[application component](structure-application-components.md).
+
+Sometimes, we may only want to apply one or a few new migrations. We can use the
+following command:
+
+```
+yii migrate/up 3
+```
+
+This command will apply the next 3 new migrations. Changing the value 3 will allow
+us to change the number of migrations to be applied.
+
+We can also migrate the database to a specific version with the following command:
+
+```
+yii migrate/to 101129_185401
+```
+
+That is, we use the timestamp part of a migration name to specify the version
+that we want to migrate the database to. If there are multiple migrations between
+the last applied migration and the specified migration, all these migrations
+will be applied. If the specified migration has been applied before, then all
+migrations applied after it will be reverted (to be described in the next section).
+
+
+Reverting Migrations
+--------------------
+
+To revert the last migration step or several applied migrations, we can use the following
+command:
+
+```
+yii migrate/down [step]
+```
+
+where the optional `step` parameter specifies how many migrations to be reverted
+back. It defaults to 1, meaning only the last applied migration will be reverted back.
+
+As we described before, not all migrations can be reverted. Trying to revert
+such migrations will throw an exception and stop the entire reverting process.
+
+
+Redoing Migrations
+------------------
+
+Redoing migrations means first reverting and then applying the specified migrations.
+This can be done with the following command:
+
+```
+yii migrate/redo [step]
+```
+
+where the optional `step` parameter specifies how many migrations to be redone.
+It defaults to 1, which means only the last migration will be redone.
+
+
+Showing Migration Information
+-----------------------------
+
+Besides applying and reverting migrations, the migration tool can also display
+the migration history and the new migrations to be applied.
+
+```
+yii migrate/history [limit]
+yii migrate/new [limit]
+```
+
+where the optional parameter `limit` specifies the number of migrations to be
+displayed. If `limit` is not specified, all available migrations will be displayed.
+
+The first command shows the migrations that have been applied, while the second
+command shows the migrations that have not been applied.
+
+
+Modifying Migration History
+---------------------------
+
+Sometimes, we may want to modify the migration history to a specific migration
+version without actually applying or reverting the relevant migrations. This
+often happens when developing a new migration. We can use the following command
+to achieve this goal.
+
+```
+yii migrate/mark 101129_185401
+```
+
+This command is very similar to `yii migrate/to` command, except that it only
+modifies the migration history table to the specified version without applying
+or reverting the migrations.
+
+
+Customizing Migration Command
+-----------------------------
+
+There are several ways to customize the migration command.
+
+### Use Command Line Options
+
+The migration command comes with a few options that can be specified on the command
+line:
+
+* `interactive`: boolean, specifies whether to perform migrations in an
+  interactive mode. Defaults to true, meaning the user will be prompted when
+  performing a specific migration. You may set this to false so the
+  migrations are performed as a background process.
+
+* `migrationPath`: string, specifies the directory storing all migration class
+  files. This must be specified in terms of a path alias, and the corresponding
+  directory must exist. If not specified, it will use the `migrations`
+  sub-directory under the application base path.
+
+* `migrationTable`: string, specifies the name of the database table for storing
+  migration history information. It defaults to `migration`. The table
+  structure is `version varchar(255) primary key, apply_time integer`.
+
+* `db`: string, specifies the ID of the database [application component](structure-application-components.md).
+  Defaults to 'db'.
+
+* `templateFile`: string, specifies the path of the file to be served as the code
+  template for generating the migration classes. This must be specified in terms
+  of a path alias (e.g. `application.migrations.template`). If not set, an
+  internal template will be used. Inside the template, the token `{ClassName}`
+  will be replaced with the actual migration class name.
+
+To specify these options, execute the migrate command using the following format:
+
+```
+yii migrate/up --option1=value1 --option2=value2 ...
+```
+
+For example, if we want to migrate a `forum` module whose migration files
+are located within the module's `migrations` directory, we can use the following
+command:
+
+```
+yii migrate/up --migrationPath=@app/modules/forum/migrations
+```
+
+
+### Configure Command Globally
+
+While command line options allow us to configure the migration command
+on-the-fly, sometimes we may want to configure the command once for all.
+For example, we may want to use a different table to store the migration history,
+or we may want to use a customized migration template. We can do so by modifying
+the console application's configuration file like the following,
+
+```php
+'controllerMap' => [
+    'migrate' => [
+        'class' => 'yii\console\controllers\MigrateController',
+        'migrationTable' => 'my_custom_migrate_table',
+    ],
+]
+```
+
+Now if we run the `migrate` command, the above configurations will take effect
+without requiring us to enter the command line options every time. Other command options
+can be also configured this way.
+
+
+### Migrating with Multiple Databases
+
+By default, migrations will be applied to the database specified by the `db` [application component](structure-application-components.md).
+You may change it by specifying the `--db` option, for example,
+
+```
+yii migrate --db=db2
+```
+
+The above command will apply *all* migrations found in the default migration path to the `db2` database.
+
+If your application works with multiple databases, it is possible that some migrations should be applied
+to one database while some others should be applied to another database. In this case, it is recommended that
+you create a base migration class for each different database and override the [[yii\db\Migration::init()]]
+method like the following,
+
+```php
+public function init()
+{
+    $this->db = 'db2';
+    parent::init();
+}
+```
+
+To create a migration that should be applied to a particular database, simply extend from the corresponding
+base migration class. Now if you run the `yii migrate` command, each migration will be applied to its corresponding database.
+
+> Info: Because each migration uses a hardcoded DB connection, the `--db` option of the `migrate` command will
+  have no effect. Also note that the migration history will be stored in the default `db` database.
+
+If you want to support changing the DB connection via the `--db` option, you may take the following alternative
+approach to work with multiple databases.
+
+For each database, create a migration path and save all corresponding migration classes there. To apply migrations,
+run the command as follows,
+
+```
+yii migrate --migrationPath=@app/migrations/db1 --db=db1
+yii migrate --migrationPath=@app/migrations/db2 --db=db2
+...
+```
+
+> Info: The above approach stores the migration history in different databases specified via the `--db` option.
+Sphinx Search
+=============
+
+> Note: This section is under development.
+>
+> It has no content yet.
+Redis
+=====
+
+> Note: This section is under development.
+>
+> It has no content yet.
+Mongo DB
+========
+
+> Note: This section is under development.
+>
+> It has no content yet.
+Elasticsearch
+=============
+
+> Note: This section is under development.
+>
+> It has no content yet.
+Working with Forms
+==================
+
+> Note: This section is under development.
+
+The primary way of using forms in Yii is through [[yii\widgets\ActiveForm]]. This approach should be preferred when
+the form is based upon  a model. Additionally, there are some useful methods in [[yii\helpers\Html]] that are typically
+used for adding buttons and help text to any form.
+
+When creating model-based forms, the first step is to define the model itself. The model can be either based upon the
+Active Record class, or the more generic Model class. For this login example, a generic model will be used:
+
+```php
+use yii\base\Model;
+
+class LoginForm extends Model
+{
+    public $username;
+    public $password;
+
+    /**
+     * @return array the validation rules.
+     */
+    public function rules()
+    {
+        return [
+            // username and password are both required
+            [['username', 'password'], 'required'],
+            // password is validated by validatePassword()
+            ['password', 'validatePassword'],
+        ];
+    }
+
+    /**
+     * Validates the password.
+     * This method serves as the inline validation for password.
+     */
+    public function validatePassword()
+    {
+        $user = User::findByUsername($this->username);
+        if (!$user || !$user->validatePassword($this->password)) {
+            $this->addError('password', 'Incorrect username or password.');
+        }
+    }
+
+    /**
+     * Logs in a user using the provided username and password.
+     * @return boolean whether the user is logged in successfully
+     */
+    public function login()
+    {
+        if ($this->validate()) {
+            $user = User::findByUsername($this->username);
+            return true;
+        } else {
+            return false;
+        }
+    }
+}
+```
+
+The controller will pass an instance of that model to the view, wherein the [[yii\widgets\ActiveForm|ActiveForm]] widget is used:
+
+```php
+use yii\helpers\Html;
+use yii\widgets\ActiveForm;
+
+<?php $form = ActiveForm::begin([
+    'id' => 'login-form',
+    'options' => ['class' => 'form-horizontal'],
+]) ?>
+    <?= $form->field($model, 'username') ?>
+    <?= $form->field($model, 'password')->passwordInput() ?>
+
+    <div class="form-group">
+        <div class="col-lg-offset-1 col-lg-11">
+            <?= Html::submitButton('Login', ['class' => 'btn btn-primary']) ?>
+        </div>
+    </div>
+<?php ActiveForm::end() ?>
+```
+
+In the above code, [[yii\widgets\ActiveForm::begin()|ActiveForm::begin()]] not only creates a form instance, but also marks the beginning of the form.
+All of the content placed between [[yii\widgets\ActiveForm::begin()|ActiveForm::begin()]] and
+[[yii\widgets\ActiveForm::end()|ActiveForm::end()]] will be wrapped within the `<form>` tag.
+As with any widget, you can specify some options as to how the widget should be configured by passing an array to
+the `begin` method. In this case, an extra CSS class and identifying ID are passed to be used in the opening `<form>` tag.
+
+In order to create a form element in the form, along with the element's label, and any applicable JavaScript validation,
+the [[yii\widgets\ActiveForm::field()|ActiveForm::field()]] method of the Active Form widget is called.
+When the invocation of this method is echoed directly, the result is a regular (text) input.
+To customize the output, you can chain additional methods to this call:
+
+```php
+<?= $form->field($model, 'password')->passwordInput() ?>
+
+// or
+
+<?= $form->field($model, 'username')->textInput()->hint('Please enter your name')->label('Name') ?>
+```
+
+This will create all the `<label>`, `<input>` and other tags according to the template defined by the form field.
+To add these tags yourself you can use the `Html` helper class.
+
+If you want to use one of HTML5 fields you may specify input type directly like the following:
+
+```php
+<?= $form->field($model, 'email')->input('email') ?>
+```
+
+Specifying the attribute of the model can be done in more sophisticated ways. For example when an attribute may
+take an array value when uploading multiple files or selecting multiple items you may specify it by appending `[]`
+to the attribute name:
+
+```php
+// allow multiple files to be uploaded:
+echo $form->field($model, 'uploadFile[]')->fileInput(['multiple'=>'multiple']);
+
+// allow multiple items to be checked:
+echo $form->field($model, 'items[]')->checkboxList(['a' => 'Item A', 'b' => 'Item B', 'c' => 'Item C']);
+```
+
+> **Tip**: in order to style required fields with asterisk you can use the following CSS:
+>
+```css
+div.required label:after {
+    content: " *";
+    color: red;
+}
+```
+
+Handling multiple models with a single form
+-------------------------------------------
+
+Sometimes you need to handle multiple models of the same kind in a single form. For example, multiple settings where
+each setting is stored as name-value and is represented by `Setting` model. The
+following shows how to implement it with Yii.
+
+Let's start with controller action:
+
+```php
+namespace app\controllers;
+
+use Yii;
+use yii\base\Model;
+use yii\web\Controller;
+use app\models\Setting;
+
+class SettingsController extends Controller
+{
+    // ...
+
+    public function actionUpdate()
+    {
+        $settings = Setting::find()->indexBy('id')->all();
+
+        if (Model::loadMultiple($settings, Yii::$app->request->post()) && Model::validateMultiple($settings)) {
+            foreach ($settings as $setting) {
+                $setting->save(false);
+            }
+
+            return $this->redirect('index');
+        }
+
+        return $this->render('update', ['settings' => $settings]);
+    }
+}
+```
+
+In the code above we're using `indexBy` when retrieving models from the database to populate an array indexed by model ids.
+These will be later used to identify form fields. `loadMultiple` fills multiple models with the form data coming from POST
+and `validateMultiple` validates all models at once. In order to skip validation when saving we're passing `false` as
+a parameter to `save`.
+
+Now the form that's in `update` view:
+
+```php
+<?php
+use yii\helpers\Html;
+use yii\widgets\ActiveForm;
+
+$form = ActiveForm::begin();
+
+foreach ($settings as $index => $setting) {
+    echo Html::encode($setting->name) . ': ' . $form->field($setting, "[$index]value");
+}
+
+ActiveForm::end();
+```
+
+Here for each setting we are rendering name and an input with a value. It is important to add a proper index
+to input name since that is how `loadMultiple` determines which model to fill with which values.
+Validating Input
+================
+
+As a rule of thumb, you should never trust the data received from end users and should always validate it
+before putting it to good use.
+
+Given a [model](structure-models.md) populated with user inputs, you can validate the inputs by calling the
+[[yii\base\Model::validate()]] method. The method will return a boolean value indicating whether the validation
+succeeded or not. If not, you may get the error messages from the [[yii\base\Model::errors]] property. For example,
+
+```php
+$model = new \app\models\ContactForm;
+
+// populate model attributes with user inputs
+$model->attributes = \Yii::$app->request->post('ContactForm');
+
+if ($model->validate()) {
+    // all inputs are valid
+} else {
+    // validation failed: $errors is an array containing error messages
+    $errors = $model->errors;
+}
+```
+
+
+## Declaring Rules <a name="declaring-rules"></a>
+
+To make `validate()` really work, you should declare validation rules for the attributes you plan to validate.
+This should be done by overriding the [[yii\base\Model::rules()]] method. The following example shows how
+the validation rules for the `ContactForm` model are declared:
+
+```php
+public function rules()
+{
+    return [
+        // the name, email, subject and body attributes are required
+        [['name', 'email', 'subject', 'body'], 'required'],
+
+        // the email attribute should be a valid email address
+        ['email', 'email'],
+    ];
+}
+```
+
+The [[yii\base\Model::rules()|rules()]] method should return an array of rules, each of which is an array
+of the following format:
+
+```php
+[
+    // required, specifies which attributes should be validated by this rule.
+    // For a single attribute, you can use the attribute name directly
+    // without having it in an array
+    ['attribute1', 'attribute2', ...],
+
+    // required, specifies the type of this rule.
+    // It can be a class name, validator alias, or a validation method name
+    'validator',
+
+    // optional, specifies in which scenario(s) this rule should be applied
+    // if not given, it means the rule applies to all scenarios
+    // You may also configure the "except" option if you want to apply the rule
+    // to all scenarios except the listed ones
+    'on' => ['scenario1', 'scenario2', ...],
+
+    // optional, specifies additional configurations for the validator object
+    'property1' => 'value1', 'property2' => 'value2', ...
+]
+```
+
+For each rule you must specify at least which attributes the rule applies to and what is the type of the rule.
+You can specify the rule type in one of the following forms:
+
+* the alias of a core validator, such as `required`, `in`, `date`, etc. Please refer to
+  the [Core Validators](tutorial-core-validators.md) for the complete list of core validators.
+* the name of a validation method in the model class, or an anonymous function. Please refer to the
+  [Inline Validators](#inline-validators) subsection for more details.
+* a fully qualified validator class name. Please refer to the [Standalone Validators](#standalone-validators)
+  subsection for more details.
+
+A rule can be used to validate one or multiple attributes, and an attribute may be validated by one or multiple rules.
+A rule may be applied in certain [scenarios](structure-models.md#scenarios) only by specifying the `on` option.
+If you do not specify an `on` option, it means the rule will be applied to all scenarios.
+
+When the `validate()` method is called, it does the following steps to perform validation:
+
+1. Determine which attributes should be validated by getting the attribute list from [[yii\base\Model::scenarios()]]
+   using the current [[yii\base\Model::scenario|scenario]]. These attributes are called *active attributes*.
+2. Determine which validation rules should be used by getting the rule list from [[yii\base\Model::rules()]]
+   using the current [[yii\base\Model::scenario|scenario]]. These rules are called *active rules*.
+3. Use each active rule to validate each active attribute which is associated with the rule.
+   The validation rules are evaluated in the order they are listed.
+   
+According to the above validation steps, an attribute will be validated if and only if it is
+an active attribute declared in `scenarios()` and is associated with one or multiple active rules
+declared in `rules()`.
+
+
+### Customizing Error Messages <a name="customizing-error-messages"></a>
+
+Most validators have default error messages that will be added to the model being validated when its attributes
+fail the validation. For example, the [[yii\validators\RequiredValidator|required]] validator will add
+a message "Username cannot be blank." to a model when the `username` attribute fails the rule using this validator.
+
+You can customize the error message of a rule by specifying the `message` property when declaring the rule,
+like the following,
+
+```php
+public function rules()
+{
+    return [
+        ['username', 'required', 'message' => 'Please choose a username.'],
+    ];
+}
+```
+
+Some validators may support additional error messages to more precisely describe different causes of
+validation failures. For example, the [[yii\validators\NumberValidator|number]] validator supports
+[[yii\validators\NumberValidator::tooBig|tooBig]] and [[yii\validators\NumberValidator::tooSmall|tooSmall]]
+to describe the validation failure when the value being validated is too big and too small, respectively.
+You may configure these error messages like configuring other properties of validators in a validation rule.
+
+
+### Validation Events <a name="validation-events"></a>
+
+When [[yii\base\Model::validate()]] is called, it will call two methods that you may override to customize
+the validation process:
+
+* [[yii\base\Model::beforeValidate()]]: the default implementation will trigger a [[yii\base\Model::EVENT_BEFORE_VALIDATE]]
+  event. You may either override this method or respond to this event to do some preprocessing work
+  (e.g. normalizing data inputs) before the validation occurs. The method should return a boolean value indicating
+  whether the validation should proceed or not.
+* [[yii\base\Model::afterValidate()]]: the default implementation will trigger a [[yii\base\Model::EVENT_AFTER_VALIDATE]]
+  event. You may either override this method or respond to this event to do some postprocessing work after
+  the validation is completed.
+
+
+### Conditional Validation <a name="conditional-validation"></a>
+
+To validate attributes only when certain conditions apply, e.g. the validation of one attribute depends
+on the value of another attribute you can use the [[yii\validators\Validator::when|when]] property
+to define such conditions. For example,
+
+```php
+[
+    ['state', 'required', 'when' => function($model) {
+        return $model->country == 'USA';
+    }],
+]
+```
+
+The [[yii\validators\Validator::when|when]] property takes a PHP callable with the following signature:
+
+```php
+/**
+ * @param Model $model the model being validated
+ * @param string $attribute the attribute being validated
+ * @return boolean whether the rule should be applied
+ */
+function ($model, $attribute)
+```
+
+If you also need to support client-side conditional validation, you should configure
+the [[yii\validators\Validator::whenClient|whenClient]] property which takes a string representing a JavaScript
+function whose return value determines whether to apply the rule or not. For example,
+
+```php
+[
+    ['state', 'required', 'when' => function ($model) {
+        return $model->country == 'USA';
+    }, 'whenClient' => "function (attribute, value) {
+        return $('#country').val() == 'USA';
+    }"],
+]
+```
+
+
+### Data Filtering <a name="data-filtering"></a>
+
+User inputs often need to be filtered or preprocessed. For example, you may want to trim the spaces around the
+`username` input. You may use validation rules to achieve this goal.
+
+The following examples shows how to trim the spaces in the inputs and turn empty inputs into nulls by using
+the [trim](tutorial-core-validators.md#trim) and [default](tutorial-core-validators.md#default) core validators:
+
+```php
+[
+    [['username', 'email'], 'trim'],
+    [['username', 'email'], 'default'],
+]
+```
+
+You may also use the more general [filter](tutorial-core-validators.md#filter) validator to perform more complex
+data filtering.
+
+As you can see, these validation rules do not really validate the inputs. Instead, they will process the values
+and save them back to the attributes being validated.
+
+
+### Handling Empty Inputs <a name="handling-empty-inputs"></a>
+
+When input data are submitted from HTML forms, you often need to assign some default values to the inputs
+if they are empty. You can do so by using the [default](tutorial-core-validators.md#default) validator. For example,
+
+```php
+[
+    // set "username" and "email" as null if they are empty
+    [['username', 'email'], 'default'],
+
+    // set "level" to be 1 if it is empty
+    ['level', 'default', 'value' => 1],
+]
+```
+
+By default, an input is considered empty if its value is an empty string, an empty array or a null.
+You may customize the default empty detection logic by configuring the the [[yii\validators\Validator::isEmpty]] property
+with a PHP callable. For example,
+
+```php
+[
+    ['agree', 'required', 'isEmpty' => function ($value) {
+        return empty($value);
+    }],
+]
+```
+
+> Note: Most validators do not handle empty inputs if their [[yii\base\Validator::skipOnEmpty]] property takes
+  the default value true. They will simply be skipped during validation if their associated attributes receive empty
+  inputs. Among the [core validators](tutorial-core-validators.md), only the `captcha`, `default`, `filter`,
+  `required`, and `trim` validators will handle empty inputs.
+
+
+## Ad Hoc Validation <a name="ad-hoc-validation"></a>
+
+Sometimes you need to do *ad hoc validation* for values that are not bound to any model.
+
+If you only need to perform one type of validation (e.g. validating email addresses), you may call
+the [[yii\validators\Validator::validate()|validate()]] method of the desired validator, like the following:
+
+```php
+$email = 'test@example.com';
+$validator = new yii\validators\EmailValidator();
+
+if ($validator->validate($email, $error)) {
+    echo 'Email is valid.';
+} else {
+    echo $error;
+}
+```
+
+> Note: Not all validators support this type of validation. An example is the [unique](tutorial-core-validators.md#unique)
+  core validator which is designed to work with a model only.
+
+If you need to perform multiple validations against several values, you can use [[yii\base\DynamicModel]]
+which supports declaring both attributes and rules on the fly. Its usage is like the following:
+
+```php
+public function actionSearch($name, $email)
+{
+    $model = DynamicModel::validateData(compact('name', 'email'), [
+        [['name', 'email'], 'string', 'max' => 128],
+        ['email', 'email'],
+    ]);
+
+    if ($model->hasErrors()) {
+        // validation fails
+    } else {
+        // validation succeeds
+    }
+}
+```
+
+The [[yii\base\DynamicModel::validateData()]] method creates an instance of `DynamicModel`, defines the attributes
+using the given data (`name` and `email` in this example), and then calls [[yii\base\Model::validate()]]
+with the given rules.
+
+Alternatively, you may use the following more "classic" syntax to perform ad hoc data validation:
+
+```php
+public function actionSearch($name, $email)
+{
+    $model = new DynamicModel(compact('name', 'email'));
+    $model->addRule(['name', 'email'], 'string', ['max' => 128])
+        ->addRule('email', 'email')
+        ->validate();
+
+    if ($model->hasErrors()) {
+        // validation fails
+    } else {
+        // validation succeeds
+    }
+}
+```
+
+After validation, you can check if the validation succeeded or not by calling the
+[[yii\base\DynamicModel::hasErrors()|hasErrors()]] method, and then get the validation errors from the
+[[yii\base\DynamicModel::errors|errors]] property, like you do with a normal model.
+You may also access the dynamic attributes defined through the model instance, e.g.,
+`$model->name` and `$model->email`.
+
+
+## Creating Validators <a name="creating-validators"></a>
+
+Besides using the [core validators](tutorial-core-validators.md) included in the Yii releases, you may also
+create your own validators. You may create inline validators or standalone validators.
+
+
+### Inline Validators <a name="inline-validators"></a>
+
+An inline validator is one defined in terms of a model method or an anonymous function. The signature of
+the method/function is:
+
+```php
+/**
+ * @param string $attribute the attribute currently being validated
+ * @param array $params the additional name-value pairs given in the rule
+ */
+function ($attribute, $params)
+```
+
+If an attribute fails the validation, the method/function should call [[yii\base\Model::addError()]] to save
+the error message in the model so that it can be retrieved back later to present to end users.
+
+Below are some examples:
+
+```php
+use yii\base\Model;
+
+class MyForm extends Model
+{
+    public $country;
+    public $token;
+
+    public function rules()
+    {
+        return [
+            // an inline validator defined as the model method validateCountry()
+            ['country', 'validateCountry'],
+
+            // an inline validator defined as an anonymous function
+            ['token', function ($attribute, $params) {
+                if (!ctype_alnum($this->$attribute)) {
+                    $this->addError($attribute, 'The token must contain letters or digits.');
+                }
+            }],
+        ];
+    }
+
+    public function validateCountry($attribute, $params)
+    {
+        if (!in_array($this->$attribute, ['USA', 'Web'])) {
+            $this->addError($attribute, 'The country must be either "USA" or "Web".');
+        }
+    }
+}
+```
+
+> Note: By default, inline validators will not be applied if their associated attributes receive empty inputs
+  or if they have already failed some validation rules. If you want to make sure a rule is always applied,
+  you may configure the [[yii\validators\Validator::skipOnEmpty|skipOnEmpty]] and/or [[yii\validators\Validator::skipOnError|skipOnError]]
+  properties to be false in the rule declarations. For example:
+>
+> ```php
+> [
+>     ['country', 'validateCountry', 'skipOnEmpty' => false, 'skipOnError' => false],
+> ]
+> ```
+
+
+### Standalone Validators <a name="standalone-validators"></a>
+
+A standalone validator is a class extending [[yii\validators\Validator]] or its child class. You may implement
+its validation logic by overriding the [[yii\validators\Validator::validateAttribute()]] method. If an attribute
+fails the validation, call [[yii\base\Model::addError()]] to save the error message in the model, like you do
+with [inline validators](#inline-validators). For example,
+
+```php
+namespace app\components;
+
+use yii\validators\Validator;
+
+class CountryValidator extends Validator
+{
+    public function validateAttribute($model, $attribute)
+    {
+        if (!in_array($model->$attribute, ['USA', 'Web'])) {
+            $this->addError($model, $attribute, 'The country must be either "USA" or "Web".');
+        }
+    }
+}
+```
+
+If you want your validator to support validating a value without a model, you should also override
+[[yii\validators\Validator::validate()]]. You may also override [[yii\validators\Validator::validateValue()]]
+instead of `validateAttribute()` and `validate()` because by default the latter two methods are implemented
+by calling `validateValue()`.
+
+
+## Client-Side Validation <a name="client-side-validation"></a>
+
+Client-side validation based on JavaScript is desirable when end users provide inputs via HTML forms, because
+it allows users to find out input errors faster and thus provides a better user experience. You may use or implement
+a validator that supports client-side validation *in addition to* server-side validation.
+
+> Info: While client-side validation is desirable, it is not a must. Its main purpose is to provide users with a better
+  experience. Similar to input data coming from end users, you should never trust client-side validation. For this reason,
+  you should always perform server-side validation by calling [[yii\base\Model::validate()]], as
+  described in the previous subsections.
+
+
+### Using Client-Side Validation <a name="using-client-side-validation"></a>
+
+Many [core validators](tutorial-core-validators.md) support client-side validation out-of-the-box. All you need to do
+is just use [[yii\widgets\ActiveForm]] to build your HTML forms. For example, `LoginForm` below declares two
+rules: one uses the [required](tutorial-core-validators.md#required) core validator which is supported on both
+client and server sides; the other uses the `validatePassword` inline validator which is only supported on the server
+side.
+
+```php
+namespace app\models;
+
+use yii\base\Model;
+use app\models\User;
+
+class LoginForm extends Model
+{
+    public $username;
+    public $password;
+
+    public function rules()
+    {
+        return [
+            // username and password are both required
+            [['username', 'password'], 'required'],
+
+            // password is validated by validatePassword()
+            ['password', 'validatePassword'],
+        ];
+    }
+
+    public function validatePassword()
+    {
+        $user = User::findByUsername($this->username);
+
+        if (!$user || !$user->validatePassword($this->password)) {
+            $this->addError('password', 'Incorrect username or password.');
+        }
+    }
+}
+```
+
+The HTML form built by the following code contains two input fields `username` and `password`.
+If you submit the form without entering anything, you will find the error messages requiring you
+to enter something appear right away without any communication with the server.
+
+```php
+<?php $form = yii\widgets\ActiveForm::begin(); ?>
+    <?= $form->field($model, 'username') ?>
+    <?= $form->field($model, 'password')->passwordInput() ?>
+    <?= Html::submitButton('Login') ?>
+<?php yii\widgets\ActiveForm::end(); ?>
+```
+
+Behind the scene, [[yii\widgets\ActiveForm]] will read the validation rules declared in the model
+and generate appropriate JavaScript code for validators that support client-side validation. When a user
+changes the value of an input field or submit the form, the client-side validation JavaScript will be triggered.
+
+If you want to turn off client-side validation completely, you may configure the
+[[yii\widgets\ActiveForm::enableClientValidation]] property to be false. You may also turn off client-side
+validation of individual input fields by configuring their [[yii\widgets\ActiveField::enableClientValidation]]
+property to be false.
+
+
+### Implementing Client-Side Validation <a name="implementing-client-side-validation"></a>
+
+To create a validator that supports client-side validation, you should implement the
+[[yii\validators\Validator::clientValidateAttribute()]] method which returns a piece of JavaScript code
+that performs the validation on the client side. Within the JavaScript code, you may use the following
+predefined variables:
+
+- `attribute`: the name of the attribute being validated.
+- `value`: the value being validated.
+- `messages`: an array used to hold the validation error messages for the attribute.
+- `deferred`: an array which deferred objects can be pushed into (explained in the next subsection).
+
+In the following example, we create a `StatusValidator` which validates if an input is a valid status input
+against the existing status data. The validator supports both server side and client side validation.
+
+```php
+namespace app\components;
+
+use yii\validators\Validator;
+use app\models\Status;
+
+class StatusValidator extends Validator
+{
+    public function init()
+    {
+        parent::init();
+        $this->message = 'Invalid status input.';
+    }
+
+    public function validateAttribute($model, $attribute)
+    {
+        $value = $model->$attribute;
+        if (!Status::find()->where(['id' => $value])->exists()) {
+            $model->addError($attribute, $this->message);
+        }
+    }
+
+    public function clientValidateAttribute($model, $attribute, $view)
+    {
+        $statuses = json_encode(Status::find()->select('id')->asArray()->column());
+        $message = json_encode($this->message, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return <<<JS
+if (!$.inArray(value, $statuses)) {
+    messages.push($message);
+}
+JS;
+    }
+}
+```
+
+> Tip: The above code is given mainly to demonstrate how to support client-side validation. In practice,
+> you may use the [in](tutorial-core-validators.md#in) core validator to achieve the same goal. You may
+> write the validation rule like the following:
+>
+> ```php
+> [
+>     ['status', 'in', 'range' => Status::find()->select('id')->asArray()->column()],
+> ]
+> ```
+
+### Deferred Validation <a name="deferred-validation"></a>
+
+If you need to perform asynchronous client-side validation, you can create [Deferred objects](http://api.jquery.com/category/deferred-object/).
+For example, to perform a custom AJAX validation, you can use the following code:
+
+```php
+public function clientValidateAttribute($model, $attribute, $view)
+{
+    return <<<JS
+        deferred.push($.get("/check", {value: value}).done(function(data) {
+            if ('' !== data) {
+                messages.push(data);
+            }
+        }));
+JS;
+}
+```
+
+In the above, the `deferred` variable is provided by Yii, which is an array of Deferred objects. The `$.get()`
+jQuery method creates a Deferred object which is pushed to the `deferred` array.
+
+You can also explicitly create a Deferred object and call its `resolve()` method when the asynchronous callback
+is hit. The following example shows how to validate the dimensions of an uploaded image file on the client side.
+
+```php
+public function clientValidateAttribute($model, $attribute, $view)
+{
+    return <<<JS
+        var def = $.Deferred();
+        var img = new Image();
+        img.onload = function() {
+            if (this.width > 150) {
+                messages.push('Image too wide!!');
+            }
+            def.resolve();
+        }
+        var reader = new FileReader();
+        reader.onloadend = function() {
+            img.src = reader.result;
+        }
+        reader.readAsDataURL(file);
+
+        deferred.push(def);
+JS;
+}
+```
+
+> Note: The `resolve()` method must be called after the attribute has been validated. Otherwise the main form
+  validation will not complete.
+
+For simplicity, the `deferred` array is equipped with a shortcut method `add()` which automatically creates a Deferred
+object and adds it to the `deferred` array. Using this method, you can simplify the above example as follows,
+
+```php
+public function clientValidateAttribute($model, $attribute, $view)
+{
+    return <<<JS
+        deferred.add(function(def) {
+            var img = new Image();
+            img.onload = function() {
+                if (this.width > 150) {
+                    messages.push('Image too wide!!');
+                }
+                def.resolve();
+            }
+            var reader = new FileReader();
+            reader.onloadend = function() {
+                img.src = reader.result;
+            }
+            reader.readAsDataURL(file);
+        });
+JS;
+}
+```
+
+
+### AJAX Validation <a name="ajax-validation"></a>
+
+Some validations can only be done on the server side, because only the server has the necessary information.
+For example, to validate if a username is unique or not, it is necessary to check the user table on the server side.
+You can use AJAX-based validation in this case. It will trigger an AJAX request in the background to validate the
+input while keeping the same user experience as the regular client-side validation.
+
+To enable AJAX validation for the whole form, you have to set the
+[[yii\widgets\ActiveForm::enableAjaxValidation]] property to be `true` and specify `id` to be a unique form identifier:
+
+```php
+<?php $form = yii\widgets\ActiveForm::begin([
+    'id' => 'contact-form',
+    'enableAjaxValidation' => true,
+]); ?>
+```
+
+You may also turn AJAX validation on or off for individual input fields by configuring their
+[[yii\widgets\ActiveField::enableAjaxValidation]] property.
+
+You also need to prepare the server so that it can handle the AJAX validation requests.
+This can be achieved by a code snippet like the following in the controller actions:
+
+```php
+if (Yii::$app->request->isAjax && $model->load(Yii::$app->request->post())) {
+    Yii::$app->response->format = Response::FORMAT_JSON;
+    return ActiveForm::validate($model);
+}
+```
+
+The above code will check whether the current request is an AJAX. If yes, it will respond to
+this request by running the validation and returning the errors in JSON format.
+
+> Info: You can also use [Deferred Validation](#deferred-validation) to perform AJAX validation.
+  However, the AJAX validation feature described here is more systematic and requires less coding effort.
+Uploading Files
+===============
+
+Uploading files in Yii is done via a form model, its validation rules and some controller code. Let's review what's
+required to handle uploads properly.
+
+
+Uploading single file
+---------------------
+
+First of all, you need to create a model that will handle file uploads. Create `models/UploadForm.php` with the following
+content:
+
+```php
+namespace app\models;
+
+use yii\base\Model;
+use yii\web\UploadedFile;
+
+/**
+ * UploadForm is the model behind the upload form.
+ */
+class UploadForm extends Model
+{
+    /**
+     * @var UploadedFile file attribute
+     */
+    public $file;
+
+    /**
+     * @return array the validation rules.
+     */
+    public function rules()
+    {
+        return [
+            [['file'], 'file'],
+        ];
+    }
+}
+```
+
+In the code above, we've created a model `UploadForm` with an attribute `file` that will become `<input type="file">` in
+the HTML form. The attribute has the validation rule named `file` that uses [[yii\validators\FileValidator|FileValidator]].
+
+### Form view
+
+Next, create a view that will render the form:
+
+```php
+<?php
+use yii\widgets\ActiveForm;
+?>
+
+<?php $form = ActiveForm::begin(['options' => ['enctype' => 'multipart/form-data']]) ?>
+
+<?= $form->field($model, 'file')->fileInput() ?>
+
+<button>Submit</button>
+
+<?php ActiveForm::end() ?>
+```
+
+The `'enctype' => 'multipart/form-data'` is necessary because it allows file uploads. `fileInput()` represents a form
+input field.
+
+### Controller
+
+Now create the controller that connects the form and the model together:
+
+```php
+namespace app\controllers;
+
+use Yii;
+use yii\web\Controller;
+use app\models\UploadForm;
+use yii\web\UploadedFile;
+
+class SiteController extends Controller
+{
+    public function actionUpload()
+    {
+        $model = new UploadForm();
+
+        if (Yii::$app->request->isPost) {
+            $model->file = UploadedFile::getInstance($model, 'file');
+
+            if ($model->file && $model->validate()) {                
+                $model->file->saveAs('uploads/' . $model->file->baseName . '.' . $model->file->extension);
+            }
+        }
+
+        return $this->render('upload', ['model' => $model]);
+    }
+}
+```
+
+Instead of `model->load(...)`, we are using `UploadedFile::getInstance(...)`. [[\yii\web\UploadedFile|UploadedFile]] 
+does not run the model validation, rather it only provides information about the uploaded file. Therefore, you need to run the validation manually via `$model->validate()` to trigger the [[yii\validators\FileValidator|FileValidator]]. The validator expects that
+the attribute is an uploaded file, as you see in the core framework code:
+
+```php
+if (!$file instanceof UploadedFile || $file->error == UPLOAD_ERR_NO_FILE) {
+    return [$this->uploadRequired, []];
+}
+```
+
+If the validation is successful, then we're saving the file: 
+
+```php
+$model->file->saveAs('uploads/' . $model->file->baseName . '.' . $model->file->extension);
+```
+
+If you're using the "basic" application template, then folder `uploads` should be created under `web`.
+
+That's it. Load the page and try uploading. Uploads should end up in `basic/web/uploads`.
+
+Validation
+----------
+
+It's often required to adjust validation rules to accept certain files only or require uploading. Below we'll review
+some common rule configurations.
+
+### Required
+
+If you need to make the file upload mandatory, use `skipOnEmpty` like the following:
+
+```php
+public function rules()
+{
+    return [
+        [['file'], 'file', 'skipOnEmpty' => false],
+    ];
+}
+```
+
+### MIME type
+
+It is wise to validate the type of file uploaded. FileValidator has the property `$extensions` for this purpose:
+
+```php
+public function rules()
+{
+    return [
+        [['file'], 'file', 'extensions' => 'gif, jpg',],
+    ];
+}
+```
+
+Keep in mind that only the file extension will be validated, but not the actual file content. In order to validate the content as well, use the `mimeTypes` property of `FileValidator`:
+
+```php
+public function rules()
+{
+    return [
+        [['file'], 'file', 'extensions' => 'jpg, png', 'mimeTypes' => 'image/jpeg, image/png',],
+    ];
+}
+```
+
+[List of common media types](http://en.wikipedia.org/wiki/Internet_media_type#List_of_common_media_types)
+
+### Image properties
+
+If you upload an image, [[yii\validators\ImageValidator|ImageValidator]] may come in handy. It verifies if an attribute
+received a valid image that can be then either saved or processed using the [Imagine Extension](https://github.com/yiisoft/yii2/tree/master/extensions/imagine).
+
+Uploading multiple files
+------------------------
+
+If you need to upload multiple files at once, some adjustments are required.
+ 
+Model:
+
+```php
+class UploadForm extends Model
+{
+    /**
+     * @var UploadedFile|Null file attribute
+     */
+    public $file;
+
+    /**
+     * @return array the validation rules.
+     */
+    public function rules()
+    {
+        return [
+            [['file'], 'file', 'maxFiles' => 10], // <--- here!
+        ];
+    }
+}
+```
+
+View:
+
+```php
+<?php
+use yii\widgets\ActiveForm;
+
+$form = ActiveForm::begin(['options' => ['enctype' => 'multipart/form-data']]);
+?>
+
+<?= $form->field($model, 'file[]')->fileInput(['multiple' => true]) ?>
+
+    <button>Submit</button>
+
+<?php ActiveForm::end(); ?>
+```
+
+The difference is the following line:
+
+```php
+<?= $form->field($model, 'file[]')->fileInput(['multiple' => true]) ?>
+```
+
+Controller:
+
+```php
+namespace app\controllers;
+
+use Yii;
+use yii\web\Controller;
+use app\models\UploadForm;
+use yii\web\UploadedFile;
+
+class SiteController extends Controller
+{
+    public function actionUpload()
+    {
+        $model = new UploadForm();
+
+        if (Yii::$app->request->isPost) {
+            $model->file = UploadedFile::getInstances($model, 'file');
+            
+            if ($model->file && $model->validate()) {
+                foreach ($model->file as $file) {
+                    $file->saveAs('uploads/' . $file->baseName . '.' . $file->extension);
+                }
+            }
+        }
+
+        return $this->render('upload', ['model' => $model]);
+    }
+}
+```
+
+There are two differences from single file upload. First is that `UploadedFile::getInstances($model, 'file');` is used
+instead of `UploadedFile::getInstance($model, 'file');`. The former returns instances for **all** uploaded files while
+the latter gives you only a single instance. The second difference is that we're doing `foreach` and saving each file.
+Complex Forms with Multiple Models
+==================================
+
+> Note: This section is under development.
+>
+> It has no content yet.
+Data Formatter
+==============
+
+For formatting of outputs Yii provides a formatter class to make data more readable for users.
+[[yii\i18n\Formatter]] is a helper class that is registered as an [application component](structure-application-components.md) named `formatter` by default.
+
+It provides a set of methods for data formatting purpose such as date/time values, numbers and other commonly used formats in a localized way.
+The formatter can be used in two different ways.
+
+1. Using the formatting methods (all formatter methods prefixed with `as`) directly:
+
+   ```php
+   echo Yii::$app->formatter->asDate('2014-01-01', 'long'); // output: January 1, 2014
+   echo Yii::$app->formatter->asPercent(0.125, 2); // output: 12.50%
+   echo Yii::$app->formatter->asEmail('cebe@example.com'); // output: <a href="mailto:cebe@example.com">cebe@example.com</a>
+   echo Yii::$app->formatter->asBoolean(true); // output: Yes
+   // it also handles display of null values:
+   echo Yii::$app->formatter->asDate(null); // output: (Not set)
+   ```
+
+2. Using the [[yii\i18n\Formatter::format()|format()]] method and the format name.
+   This method is also used by widgets like [[yii\grid\GridView]] and [[yii\widgets\DetailView]] where you can specify
+   the data format of a column in the widget configuration.
+
+   ```php
+   echo Yii::$app->formatter->format('2014-01-01', 'date'); // output: January 1, 2014
+   // you can also use an array to specify parameters for the format method:
+   // `2` is the value for the $decimals parameter of the asPercent()-method.
+   echo Yii::$app->formatter->format(0.125, ['percent', 2]); // output: 12.50%
+   ```
+
+All output of the formatter is localized when the [PHP intl extension](http://php.net/manual/en/book.intl.php) is installed.
+You can configure the [[yii\i18n\Formatter::locale|locale]] property of the formatter for this. If not configured, the
+application [[yii\base\Application::language|language]] is used as the locale. See the [section on internationalization](tutorial-i18n.md) for more details.
+The Formatter will then choose the correct format for dates and numbers according to the locale including names of month and
+weekdays translated to the current language. Date formats are also affected by the [[yii\i18n\Formatter::timeZone|timeZone]]
+which will also be taken from the application [[yii\base\Application::timeZone|timeZone]] if not configured explicitly.
+
+For example the date format call will output different results for different locales:
+
+```php
+Yii::$app->formatter->locale = 'en-US';
+echo Yii::$app->formatter->asDate('2014-01-01'); // output: January 1, 2014
+Yii::$app->formatter->locale = 'de-DE';
+echo Yii::$app->formatter->asDate('2014-01-01'); // output: 1. Januar 2014
+Yii::$app->formatter->locale = 'ru-RU';
+echo Yii::$app->formatter->asDate('2014-01-01'); // output: 1 января 2014 г.
+```
+
+> Note that formatting may differ between different versions of the ICU library compiled with PHP and also based on the fact whether the
+> [PHP intl extension](http://php.net/manual/en/book.intl.php) is installed or not. So to ensure your website works with the same output
+> in all environments it is recommended to install the PHP intl extension in all environments and verify that the version of the ICU library
+> is the same. See also: [Setting up your PHP environment for internationalization](tutorial-i18n.md#setup-environment).
+>
+> Note also that even if the intl extension is installed, formatting date and time values for years >=2038 or <=1901
+> on 32bit systems will fall back to the PHP implementation, which does not provide localized month and day names,
+> because intl uses a 32bit UNIX timestamp internally. On a 64bit system the intl formatter is used in all cases if installed.
+
+
+Configuring the formatter <a name="configuring-format"></a>
+-------------------------
+
+The default formats used by the formatter methods can be adjusted using the properties of the [[yii\i18n\Formatter|formatter class]].
+You can adjust these values application wide by configuring the `formatter` component in your [application config](concept-configurations.md#application-configurations).
+An example configuration is shown in the following.
+For more details about the available properties check out the [[yii\i18n\Formatter|API documentation of the Formatter class]] and the following subsections.
+
+```php
+'components' => [
+    'formatter' => [
+        'dateFormat' => 'dd.MM.yyyy',
+        'decimalSeparator' => ',',
+        'thousandSeparator' => ' ',
+        'currencyCode' => 'EUR',
+   ],
+],
+```
+
+Formatting Date and Time values <a name="date-and-time"></a>
+-------------------------------
+
+The formatter class provides different methods for formatting date and time values. These are:
+
+- [[yii\i18n\Formatter::asDate()|date]] - the value is formatted as a date e.g. `January 01, 2014`.
+- [[yii\i18n\Formatter::asTime()|time]] - the value is formatted as a time e.g. `14:23`.
+- [[yii\i18n\Formatter::asDatetime()|datetime]] - the value is formatted as date and time e.g. `January 01, 2014 14:23`.
+- [[yii\i18n\Formatter::asTimestamp()|timestamp]] - the value is formatted as a [unix timestamp](http://en.wikipedia.org/wiki/Unix_time) e.g. `1412609982`.
+- [[yii\i18n\Formatter::asRelativeTime()|relativeTime]] - the value is formatted as the time interval between a date
+  and now in human readable form e.g. `1 hour ago`.
+
+The date and time format for the [[yii\i18n\Formatter::asDate()|date]], [[yii\i18n\Formatter::asTime()|time]], and
+[[yii\i18n\Formatter::asDatetime()|datetime]] methods can be specified globally by configuring the formatters
+properties [[yii\i18n\Formatter::$dateFormat|$dateFormat]], [[yii\i18n\Formatter::$timeFormat|$timeFormat]], and
+[[yii\i18n\Formatter::$datetimeFormat|$datetimeFormat]].
+
+By default the formatter uses a shortcut format that is interpreted differently according to the currently active locale
+so that dates and times are formatted in a way that is common for the users country and language.
+There are four different shortcut formats available:
+
+- `short` in `en_GB` locale will print for example `06/10/2014` for date and `15:58` for time, while
+- `medium` will print `6 Oct 2014` and `15:58:42`,
+- `long` will print `6 October 2014` and `15:58:42 GMT`,
+- and `full` will print `Monday, 6 October 2014` and `15:58:42 GMT`.
+
+Additionally you can specify custom formats using the syntax defined by the
+[ICU Project](http://site.icu-project.org/) which is described in the ICU manual under the following URL:
+<http://userguide.icu-project.org/formatparse/datetime>. Alternatively you can use the syntax that can be recognized by the
+PHP [date()](http://php.net/manual/en/function.date.php) function using a string that is prefixed with `php:`.
+
+```php
+// ICU format
+echo Yii::$app->formatter->asDate('now', 'yyyy-MM-dd'); // 2014-10-06
+// PHP date()-format
+echo Yii::$app->formatter->asDate('now', 'php:Y-m-d'); // 2014-10-06
+```
+
+### Time zones <a name="time-zones"></a>
+
+When formatting date and time values, Yii will convert them to the [[yii\i18n\Formatter::timeZone|configured time zone]].
+Therefore the input value is assumed to be in UTC unless a time zone is explicitly given. For this reason
+it is recommended to store all date and time values in UTC, preferably as a UNIX timestamp, which is always UTC by definition.
+If the input value is in a time zone different from UTC, the time zone has to be stated explicitly like in the following example:
+
+```php
+// assuming Yii::$app->timeZone = 'Europe/Berlin';
+echo Yii::$app->formatter->asTime(1412599260); // 14:41:00
+echo Yii::$app->formatter->asTime('2014-10-06 12:41:00'); // 14:41:00
+echo Yii::$app->formatter->asTime('2014-10-06 14:41:00 CEST'); // 14:41:00
+```
+
+Since version 2.0.1 it is also possible to configure the time zone that is assumed for timestamps that do not include a time zone
+identifier like the second example in the code above. You can set [[yii\i18n\Formatter::defaultTimeZone]] to the time zone you use for data storage.
+
+> Note: As time zones are subject to rules made by the governments around the world and may change frequently, it is
+> likely that you do not have the latest information in the time zone database installed on your system.
+> You may refer to the [ICU manual](http://userguide.icu-project.org/datetime/timezone#TOC-Updating-the-Time-Zone-Data)
+> for details on updating the time zone database.
+> See also: [Setting up your PHP environment for internationalization](tutorial-i18n.md#setup-environment).
+
+
+Formatting Numbers <a name="numbers"></a>
+------------------
+
+For formatting numeric values the formatter class provides the following methods:
+
+- [[yii\i18n\Formatter::asInteger()|integer]] - the value is formatted as an integer e.g. `42`.
+- [[yii\i18n\Formatter::asDecimal()|decimal]] - the value is formatted as a decimal number considering decimal and thousand
+  separators e.g. `2,542.123` or `2.542,123`.
+- [[yii\i18n\Formatter::asPercent()|percent]] - the value is formatted as a percent number e.g. `42%`.
+- [[yii\i18n\Formatter::asScientific()|scientific]] - the value is formatted as a number in scientific format e.g. `4.2E4`.
+- [[yii\i18n\Formatter::asCurrency()|currency]] - the value is formatted as a currency value e.g. `£420.00`.
+- [[yii\i18n\Formatter::asSize()|size]] - the value that is a number of bytes is formatted as a human readable size e.g. `410 kibibytes`.
+- [[yii\i18n\Formatter::asShortSize()|shortSize]] - is the short version of [[yii\i18n\Formatter::asSize()|size]], e.g. `410 KiB`.
+
+The format for number formatting can be adjusted using the [[yii\i18n\Formatter::decimalSeparator|decimalSeparator]] and
+[[yii\i18n\Formatter::thousandSeparator|thousandSeparator]] which are set by default according to the locale.
+
+For more advanced configuration, [[yii\i18n\Formatter::numberFormatterOptions]] and [[yii\i18n\Formatter::numberFormatterTextOptions]]
+can be used to configure the internally used [NumberFormatter class](http://php.net/manual/en/class.numberformatter.php)
+
+For example, to adjust the maximum and minimum value of fraction digits, you can configure [[yii\i18n\Formatter::numberFormatterOptions]] property like the following:
+
+```php
+'numberFormatterOptions' => [
+    NumberFormatter::MIN_FRACTION_DIGITS => 0,
+    NumberFormatter::MAX_FRACTION_DIGITS => 2,
+]
+```
+
+Other formatters  <a name="other"></a>
+----------------
+
+In addition to date, time and number formatting, Yii provides a set of other useful formatters for different situations:
+
+- [[yii\i18n\Formatter::asRaw()|raw]] - the value is outputted as is, this is a pseudo-formatter that has no effect except that
+  `null` values will be formatted using [[nullDisplay]].
+- [[yii\i18n\Formatter::asText()|text]] - the value is HTML-encoded.
+  This is the default format used by the [GridView DataColumn](output-data-widgets.md#data-column).
+- [[yii\i18n\Formatter::asNtext()|ntext]] - the value is formatted as an HTML-encoded plain text with newlines converted
+  into line breaks.
+- [[yii\i18n\Formatter::asParagraphs()|paragraphs]] - the value is formatted as HTML-encoded text paragraphs wrapped
+  into `<p>` tags.
+- [[yii\i18n\Formatter::asHtml()|html]] - the value is purified using [[HtmlPurifier]] to avoid XSS attacks. You can
+  pass additional options such as `['html', ['Attr.AllowedFrameTargets' => ['_blank']]]`.
+- [[yii\i18n\Formatter::asEmail()|email]] - the value is formatted as a `mailto`-link.
+- [[yii\i18n\Formatter::asImage()|image]] - the value is formatted as an image tag.
+- [[yii\i18n\Formatter::asUrl()|url]] - the value is formatted as a hyperlink.
+- [[yii\i18n\Formatter::asBoolean()|boolean]] - the value is formatted as a boolean. By default `true` is rendered
+  as `Yes` and `false` as `No`, translated to the current application language. You can adjust this by configuring
+  the [[yii\i18n\Formatter::booleanFormat]] property.
+
+`null`-values <a name="null-values"></a>
+-------------
+
+For values that are `null` in PHP, the formatter class will print a placeholder instead of an empty string which
+defaults to `(not set)` translated to the current application language. You can configure the
+[[yii\i18n\Formatter::nullDisplay|nullDisplay]] property to set a custom placeholder.
+If you do not want special handling for `null` values, you can set [[yii\i18n\Formatter::nullDisplay|nullDisplay]] to `null`.
+Pagination
+==========
+
+When there's too much data to be displayed on a single page at once it's often divided into
+parts each containing some data items and displayed one part at a time. Such parts are called
+pages thus the name pagination.
+  
+If you're using [data provider](output-data-providers.md) with one of the [data widgets](output-data-widgets.md)
+pagination is already sorted out for you automatically. If not, you need to create [[\yii\data\Pagination]]
+object, fill it with data such as [[\yii\data\Pagination::$totalCount|total item count]],
+[[\yii\data\Pagination::$pageSize|page size]] and [[\yii\data\Pagination::$page|current page]], apply
+it to the query and then feed it to [[\yii\widgets\LinkPager|link pager]].
+
+
+First of all in controller action we're creating pagination object and filling it with data:
+
+```php
+function actionIndex()
+{
+    $query = Article::find()->where(['status' => 1]);
+    $countQuery = clone $query;
+    $pages = new Pagination(['totalCount' => $countQuery->count()]);
+    $models = $query->offset($pages->offset)
+        ->limit($pages->limit)
+        ->all();
+
+    return $this->render('index', [
+         'models' => $models,
+         'pages' => $pages,
+    ]);
+}
+```
+
+Then in a view we're outputting models for the current page and passing pagination object to the link pager:
+
+```php
+foreach ($models as $model) {
+    // display $model here
+}
+
+// display pagination
+echo LinkPager::widget([
+    'pagination' => $pages,
+]);
+```
+Sorting
+=======
+
+Sometimes the data that is to be displayed should be sorted according to one or several attributes. If you are using
+a [data provider](output-data-providers.md) with one of the [data widgets](output-data-widgets.md), sorting is
+handled for you automatically. If not, you should create a [[yii\data\Sort]] instance, configure it and
+apply it to the query. It can also be passed to the view, where it can be used to create links to sort by certain attributes.
+
+A typical usage example is as follows,
+
+```php
+function actionIndex()
+{
+    $sort = new Sort([
+        'attributes' => [
+            'age',
+            'name' => [
+                'asc' => ['first_name' => SORT_ASC, 'last_name' => SORT_ASC],
+                'desc' => ['first_name' => SORT_DESC, 'last_name' => SORT_DESC],
+                'default' => SORT_DESC,
+                'label' => 'Name',
+            ],
+        ],
+    ]);
+
+    $models = Article::find()
+        ->where(['status' => 1])
+        ->orderBy($sort->orders)
+        ->all();
+
+    return $this->render('index', [
+         'models' => $models,
+         'sort' => $sort,
+    ]);
+}
+```
+
+In the view:
+
+```php
+// display links leading to sort actions
+echo $sort->link('name') . ' | ' . $sort->link('age');
+
+foreach ($models as $model) {
+    // display $model here
+}
+```
+
+In the above, we declare two attributes that support sorting: `name` and `age`.
+We pass the sort information to the Article query so that the query results are
+sorted by the orders specified by the Sort object. In the view, we show two hyperlinks
+that can lead to pages with the data sorted by the corresponding attributes.
+
+The [[yii\data\Sort|Sort]] class will obtain the parameters passed with the request automatically
+and adjust the sort options accordingly.
+You can adjust the parameters by configuring the [[yii\data\Sort::$params|$params]] property.
+Data providers
+==============
+
+> Note: This section is under development.
+
+Data provider abstracts data set via [[yii\data\DataProviderInterface]] and handles pagination and sorting.
+It can be used by [grids, lists and other data widgets](output-data-widgets.md).
+
+In Yii there are three built-in data providers: [[yii\data\ActiveDataProvider]], [[yii\data\ArrayDataProvider]] and
+[[yii\data\SqlDataProvider]].
+
+Active data provider
+--------------------
+
+`ActiveDataProvider` provides data by performing DB queries using [[yii\db\Query]] and [[yii\db\ActiveQuery]].
+
+The following is an example of using it to provide ActiveRecord instances:
+
+```php
+$provider = new ActiveDataProvider([
+    'query' => Post::find(),
+    'pagination' => [
+        'pageSize' => 20,
+    ],
+]);
+
+// get the posts in the current page
+$posts = $provider->getModels();
+```
+
+And the following example shows how to use ActiveDataProvider without ActiveRecord:
+
+```php
+$query = new Query();
+$provider = new ActiveDataProvider([
+    'query' => $query->from('post'),
+    'sort' => [
+        // Set the default sort by name ASC and created_at DESC.
+        'defaultOrder' => [
+            'name' => SORT_ASC, 
+            'created_at' => SORT_DESC
+        ]
+    ],
+    'pagination' => [
+        'pageSize' => 20,
+    ],
+]);
+
+// get the posts in the current page
+$posts = $provider->getModels();
+```
+
+Array data provider
+-------------------
+
+ArrayDataProvider implements a data provider based on a data array.
+
+The [[yii\data\ArrayDataProvider::$allModels]] property contains all data models that may be sorted and/or paginated.
+ArrayDataProvider will provide the data after sorting and/or pagination.
+You may configure the [[yii\data\ArrayDataProvider::$sort]] and [[yii\data\ArrayDataProvider::$pagination]] properties to
+customize the sorting and pagination behaviors.
+
+Elements in the [[yii\data\ArrayDataProvider::$allModels]] array may be either objects (e.g. model objects)
+or associative arrays (e.g. query results of DAO).
+Make sure to set the [[yii\data\ArrayDataProvider::$key]] property to the name of the field that uniquely
+identifies a data record or false if you do not have such a field.
+
+Compared to `ActiveDataProvider`, `ArrayDataProvider` could be less efficient
+because it needs to have [[yii\data\ArrayDataProvider::$allModels]] ready.
+
+ArrayDataProvider may be used in the following way:
+
+```php
+$query = new Query();
+$provider = new ArrayDataProvider([
+    'allModels' => $query->from('post')->all(),
+    'sort' => [
+        'attributes' => ['id', 'username', 'email'],
+    ],
+    'pagination' => [
+        'pageSize' => 10,
+    ],
+]);
+// get the posts in the current page
+$posts = $provider->getModels();
+```
+
+> Note: if you want to use the sorting feature, you must configure the [[sort]] property
+so that the provider knows which columns can be sorted.
+
+SQL data provider
+-----------------
+
+SqlDataProvider implements a data provider based on a plain SQL statement. It provides data in terms of arrays, each
+representing a row of query result.
+
+Like other data providers, SqlDataProvider also supports sorting and pagination. It does so by modifying the given
+[[yii\data\SqlDataProvider::$sql]] statement with "ORDER BY" and "LIMIT" clauses. You may configure the
+[[yii\data\SqlDataProvider::$sort]] and [[yii\data\SqlDataProvider::$pagination]] properties to customize sorting
+and pagination behaviors.
+
+`SqlDataProvider` may be used in the following way:
+
+```php
+$count = Yii::$app->db->createCommand('
+    SELECT COUNT(*) FROM user WHERE status=:status
+', [':status' => 1])->queryScalar();
+
+$dataProvider = new SqlDataProvider([
+    'sql' => 'SELECT * FROM user WHERE status=:status',
+    'params' => [':status' => 1],
+    'totalCount' => $count,
+    'sort' => [
+        'attributes' => [
+            'age',
+            'name' => [
+                'asc' => ['first_name' => SORT_ASC, 'last_name' => SORT_ASC],
+                'desc' => ['first_name' => SORT_DESC, 'last_name' => SORT_DESC],
+                'default' => SORT_DESC,
+                'label' => 'Name',
+            ],
+        ],
+    ],
+    'pagination' => [
+        'pageSize' => 20,
+    ],
+]);
+
+// get the user records in the current page
+$models = $dataProvider->getModels();
+```
+
+> Note: if you want to use the pagination feature, you must configure the [[yii\data\SqlDataProvider::$totalCount]]
+property to be the total number of rows (without pagination). And if you want to use the sorting feature,
+you must configure the [[yii\data\SqlDataProvider::$sort]] property so that the provider knows which columns can
+be sorted.
+
+
+Implementing your own custom data provider
+------------------------------------------
+
+TBD
+Data widgets
+============
+
+> Note: This section is under development.
+
+ListView
+--------
+
+The ListView widget is used to display data from data provider. Each data model is rendered using the view specified.
+Since it provides features such as pagination, sorting and filtering out of the box, it is handy both to display
+information to end user and to create data managing UI.
+
+A typical usage is as follows:
+
+```php
+use yii\widgets\ListView;
+use yii\data\ActiveDataProvider;
+
+$dataProvider = new ActiveDataProvider([
+    'query' => Post::find(),
+    'pagination' => [
+        'pageSize' => 20,
+    ],
+]);
+echo ListView::widget([
+    'dataProvider' => $dataProvider,
+    'itemView' => '_post',
+]);
+```
+
+The `_post` view could be the following:
+
+
+```php
+<?php
+use yii\helpers\Html;
+use yii\helpers\HtmlPurifier;
+?>
+<div class="post">
+    <h2><?= Html::encode($model->title) ?></h2>
+    
+    <?= HtmlPurifier::process($model->text) ?>    
+</div>
+```
+
+In the view above current data model is available as `$model`. Additionally the following are available:
+
+- `$key`: mixed, the key value associated with the data item.
+- `$index`: integer, the zero-based index of the data item in the items array returned by data provider.
+- `$widget`: ListView, this widget instance.
+
+If you need to pass additional data to each view use `$viewParams` like the following:
+
+```php
+echo ListView::widget([
+    'dataProvider' => $dataProvider,
+    'itemView' => '_post',
+    'viewParams' => [
+        'fullView' => true,
+    ],
+]);
+```
+
+
+DetailView
+----------
+
+DetailView displays the detail of a single data [[yii\widgets\DetailView::$model|model]].
+ 
+It is best used for displaying a model in a regular format (e.g. each model attribute is displayed as a row in a table).
+The model can be either an instance of [[\yii\base\Model]] or an associative array.
+ 
+DetailView uses the [[yii\widgets\DetailView::$attributes]] property to determine which model attributes should be displayed and how they
+should be formatted.
+ 
+A typical usage of DetailView is as follows:
+ 
+```php
+echo DetailView::widget([
+    'model' => $model,
+    'attributes' => [
+        'title',             // title attribute (in plain text)
+        'description:html',  // description attribute in HTML
+        [                    // the owner name of the model
+            'label' => 'Owner',
+            'value' => $model->owner->name,
+        ],
+    ],
+]);
+```
+
+
+GridView
+--------
+
+Data grid or GridView is one of the most powerful Yii widgets. It is extremely useful if you need to quickly build the admin
+section of the system. It takes data from [data provider](output-data-providers.md) and renders each row using a set of columns
+presenting data in the form of a table.
+
+Each row of the table represents the data of a single data item, and a column usually represents an attribute of
+the item (some columns may correspond to complex expressions of attributes or static text).
+
+Grid view supports both sorting and pagination of the data items. The sorting and pagination can be done in AJAX mode
+or as a normal page request. A benefit of using GridView is that when the user disables JavaScript, the sorting and pagination automatically degrade to normal page requests and still function as expected.
+
+The minimal code needed to use GridView is as follows:
+
+```php
+use yii\grid\GridView;
+use yii\data\ActiveDataProvider;
+
+$dataProvider = new ActiveDataProvider([
+    'query' => Post::find(),
+    'pagination' => [
+        'pageSize' => 20,
+    ],
+]);
+echo GridView::widget([
+    'dataProvider' => $dataProvider,
+]);
+```
+
+The above code first creates a data provider and then uses GridView to display every attribute in every row taken from
+the data provider. The displayed table is equipped with sorting and pagination functionality.
+
+### Grid columns
+
+Yii grid consists of a number of columns. Depending on column type and settings these are able to present data differently.
+
+These are defined in the `columns` part of GridView configuration like the following:
+
+```php
+echo GridView::widget([
+    'dataProvider' => $dataProvider,
+    'columns' => [
+        ['class' => 'yii\grid\SerialColumn'],
+        // Simple columns defined by the data contained in $dataProvider.
+        // Data from the model's column will be used.
+        'id',
+        'username',
+        // More complex one.
+        [
+            'class' => 'yii\grid\DataColumn', // can be omitted, as it is the default
+            'value' => function ($data) {
+                return $data->name; // $data['name'] for array data, e.g. using SqlDataProvider.
+            },
+        ],
+    ],
+]);
+```
+
+Note that if the `columns` part of the configuration isn't specified, Yii tries to show all possible columns of the data provider's model.
+
+### Column classes
+
+Grid columns could be customized by using different column classes:
+
+```php
+echo GridView::widget([
+    'dataProvider' => $dataProvider,
+    'columns' => [
+        [
+            'class' => 'yii\grid\SerialColumn', // <-- here
+            // you may configure additional properties here
+        ],
+```
+
+In addition to column classes provided by Yii that we'll review below, you can create your own column classes.
+
+Each column class extends from [[\yii\grid\Column]] so that there are some common options you can set while configuring
+grid columns.
+
+- `header` allows to set content for header row.
+- `footer` allows to set content for footer row.
+- `visible` defines if the column should be visible.
+- `content` allows you to pass a valid PHP callback that will return data for a row. The format is the following:
+
+  ```php
+  function ($model, $key, $index, $column) {
+      return 'a string';
+  }
+  ```
+
+You may specify various container HTML options by passing arrays to:
+
+- `headerOptions`
+- `footerOptions`
+- `filterOptions`
+- `contentOptions`
+
+#### Data column <a name="data-column"></a>
+
+Data column is used for displaying and sorting data. It is the default column type so the specifying class could be omitted when
+using it.
+
+The main setting of the data column is its format. It could be specified via `format` attribute. Its values
+correspond to methods in the `formatter` [application component](structure-application-components.md) that is [[\yii\i18n\Formatter|Formatter]] by default:
+
+```php
+echo GridView::widget([
+    'columns' => [
+        [
+            'attribute' => 'name',
+            'format' => 'text'
+        ],
+        [
+            'attribute' => 'birthday',
+            'format' => ['date', 'php:Y-m-d']
+        ],
+    ],
+]); 
+```
+
+In the above, `text` corresponds to [[\yii\i18n\Formatter::asText()]]. The value of the column is passed as the first
+argument. In the second column definition, `date` corresponds to [[\yii\i18n\Formatter::asDate()]]. The value of the
+column is, again, passed as the first argument while 'php:Y-m-d' is used as the second argument value.
+
+For a list of available formatters see the [section about Data Formatting](output-formatter.md).
+
+
+#### Action column
+
+Action column displays action buttons such as update or delete for each row.
+
+```php
+echo GridView::widget([
+    'dataProvider' => $dataProvider,
+    'columns' => [
+        [
+            'class' => 'yii\grid\ActionColumn',
+            // you may configure additional properties here
+        ],
+```
+
+Available properties you can configure are:
+
+- `controller` is the ID of the controller that should handle the actions. If not set, it will use the currently active
+  controller.
+- `template` defines the template used for composing each cell in the action column. Tokens enclosed within curly brackets are
+  treated as controller action IDs (also called *button names* in the context of action column). They will be replaced
+  by the corresponding button rendering callbacks specified in [[yii\grid\ActionColumn::$buttons|buttons]]. For example, the token `{view}` will be
+  replaced by the result of the callback `buttons['view']`. If a callback cannot be found, the token will be replaced
+  with an empty string. The default tokens are `{view} {update} {delete}`.
+- `buttons` is an array of button rendering callbacks. The array keys are the button names (without curly brackets),
+  and the values are the corresponding button rendering callbacks. The callbacks should use the following signature:
+
+```php
+function ($url, $model, $key) {
+    // return the button HTML code
+}
+```
+
+In the code above, `$url` is the URL that the column creates for the button, `$model` is the model object being
+rendered for the current row, and `$key` is the key of the model in the data provider array.
+
+- `urlCreator` is a callback that creates a button URL using the specified model information. The signature of
+  the callback should be the same as that of [[yii\grid\ActionColumn::createUrl()]]. If this property is not set,
+  button URLs will be created using [[yii\grid\ActionColumn::createUrl()]].
+
+#### Checkbox column
+
+CheckboxColumn displays a column of checkboxes.
+
+To add a CheckboxColumn to the [[yii\grid\GridView]], add it to the [[yii\grid\GridView::$columns|columns]] configuration as follows:
+
+```php
+echo GridView::widget([
+    'dataProvider' => $dataProvider,
+    'columns' => [
+        // ...
+        [
+            'class' => 'yii\grid\CheckboxColumn',
+            // you may configure additional properties here
+        ],
+    ],
+```
+
+Users may click on the checkboxes to select rows of the grid. The selected rows may be obtained by calling the following
+JavaScript code:
+
+```javascript
+var keys = $('#grid').yiiGridView('getSelectedRows');
+// keys is an array consisting of the keys associated with the selected rows
+```
+
+#### Serial column
+
+Serial column renders row numbers starting with `1` and going forward.
+
+Usage is as simple as the following:
+
+```php
+echo GridView::widget([
+    'dataProvider' => $dataProvider,
+    'columns' => [
+        ['class' => 'yii\grid\SerialColumn'], // <-- here
+        // ...
+```
+
+
+### Sorting data
+
+- https://github.com/yiisoft/yii2/issues/1576
+
+### Filtering data
+
+For filtering data the GridView needs a [model](structure-models.md) that takes the input from the filtering
+form and adjusts the query of the dataProvider to respect the search criteria.
+A common practice when using [active records](db-active-record.md) is to create a search Model class
+that provides needed functionality (it can be generated for you by Gii). This class defines the validation 
+rules for the search and provides a `search()` method that will return the data provider.
+
+To add the search capability for the `Post` model, we can create `PostSearch` like the following example:
+
+```php
+<?php
+
+namespace app\models;
+
+use Yii;
+use yii\base\Model;
+use yii\data\ActiveDataProvider;
+
+class PostSearch extends Post
+{
+    public function rules()
+    {
+        // only fields in rules() are searchable
+        return [
+            [['id'], 'integer'],
+            [['title', 'creation_date'], 'safe'],
+        ];
+    }
+
+    public function scenarios()
+    {
+        // bypass scenarios() implementation in the parent class
+        return Model::scenarios();
+    }
+
+    public function search($params)
+    {
+        $query = Post::find();
+
+        $dataProvider = new ActiveDataProvider([
+            'query' => $query,
+        ]);
+
+        // load the seach form data and validate
+        if (!($this->load($params) && $this->validate())) {
+            return $dataProvider;
+        }
+
+        // adjust the query by adding the filters
+        $query->andFilterWhere(['id' => $this->id]);
+        $query->andFilterWhere(['like', 'title', $this->title])
+              ->andFilterWhere(['like', 'creation_date', $this->creation_date]);
+
+        return $dataProvider;
+    }
+}
+
+```
+
+You can use this function in the controller to get the dataProvider for the GridView:
+
+```php
+$searchModel = new PostSearch();
+$dataProvider = $searchModel->search(Yii::$app->request->get());
+
+return $this->render('myview', [
+    'dataProvider' => $dataProvider,
+    'searchModel' => $searchModel,
+]);
+```
+
+And in the view you then assign the `$dataProvider` and `$searchModel` to the GridView:
+
+```php
+echo GridView::widget([
+    'dataProvider' => $dataProvider,
+    'filterModel' => $searchModel,
+]);
+```
+
+
+### Working with model relations
+
+When displaying active records in a GridView you might encounter the case where you display values of related
+columns such as the post author's name instead of just his `id`.
+You do this by defining the attribute name in columns as `author.name` when the `Post` model
+has a relation named `author` and the author model has an attribute `name`.
+The GridView will then display the name of the author but sorting and filtering are not enabled by default.
+You have to adjust the `PostSearch` model that has been introduced in the last section to add this functionality.
+
+To enable sorting on a related column you have to join the related table and add the sorting rule
+to the Sort component of the data provider:
+
+```php
+$query = Post::find();
+$dataProvider = new ActiveDataProvider([
+    'query' => $query,
+]);
+
+// join with relation `author` that is a relation to the table `users`
+// and set the table alias to be `author`
+$query->joinWith(['author' => function($query) { $query->from(['author' => 'users']); }]);
+// enable sorting for the related column
+$dataProvider->sort->attributes['author.name'] = [
+    'asc' => ['author.name' => SORT_ASC],
+    'desc' => ['author.name' => SORT_DESC],
+];
+
+// ...
+```
+
+Filtering also needs the joinWith call as above. You also need to define the searchable column in attributes and rules like this:
+
+```php
+public function attributes()
+{
+    // add related fields to searchable attributes
+    return array_merge(parent::attributes(), ['author.name']);
+}
+
+public function rules()
+{
+    return [
+        [['id'], 'integer'],
+        [['title', 'creation_date', 'author.name'], 'safe'],
+    ];
+}
+```
+
+In `search()` you then just add another filter condition with:
+
+```php
+$query->andFilterWhere(['LIKE', 'author.name', $this->getAttribute('author.name')]);
+```
+
+> Info: In the above we use the same string for the relation name and the table alias; however, when your alias and relation name
+> differ, you have to pay attention to where you use the alias and where you use the relation name.
+> A simple rule for this is to use the alias in every place that is used to build the database query and the
+> relation name in all other definitions such as `attributes()` and `rules()` etc.
+>
+> For example, if you use the alias `au` for the author relation table, the joinWith statement looks like the following:
+>
+> ```php
+> $query->joinWith(['author' => function($query) { $query->from(['au' => 'users']); }]);
+> ```
+> It is also possible to just call `$query->joinWith(['author']);` when the alias is defined in the relation definition.
+>
+> The alias has to be used in the filter condition but the attribute name stays the same:
+>
+> ```php
+> $query->andFilterWhere(['LIKE', 'au.name', $this->getAttribute('author.name')]);
+> ```
+>
+> The same is true for the sorting definition:
+>
+> ```php
+> $dataProvider->sort->attributes['author.name'] = [
+>      'asc' => ['au.name' => SORT_ASC],
+>      'desc' => ['au.name' => SORT_DESC],
+> ];
+> ```
+>
+> Also, when specifying the [[yii\data\Sort::defaultOrder|defaultOrder]] for sorting, you need to use the relation name
+> instead of the alias:
+>
+> ```php
+> $dataProvider->sort->defaultOrder = ['author.name' => SORT_ASC];
+> ```
+
+> Info: For more information on `joinWith` and the queries performed in the background, check the
+> [active record docs on joining with relations](db-active-record.md#joining-with-relations).
+
+#### Using SQL views for filtering, sorting and displaying data
+
+There is also another approach that can be faster and more useful - sql views. For example, if we need to show the gridview 
+with users and their profiles, we can do so in this way:
+
+```sql
+CREATE OR REPLACE VIEW vw_user_info AS
+    SELECT user.*, user_profile.lastname, user_profile.firstname
+    FROM user, user_profile
+    WHERE user.id = user_profile.user_id
+```
+
+Then you need to create the ActiveRecord that will be representing this view:
+
+```php
+
+namespace app\models\views\grid;
+
+use yii\db\ActiveRecord;
+
+class UserView extends ActiveRecord
+{
+
+    /**
+     * @inheritdoc
+     */
+    public static function tableName()
+    {
+        return 'vw_user_info';
+    }
+
+    public static function primaryKey()
+    {
+        return ['id'];
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function rules()
+    {
+        return [
+            // define here your rules
+        ];
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public static function attributeLabels()
+    {
+        return [
+            // define here your attribute labels
+        ];
+    }
+
+
+}
+```
+
+After that you can use this UserView active record with search models, without additional specification of sorting and filtering attributes.
+All attributes will be working out of the box. Note that this approach has several pros and cons:
+
+- you don't need to specify different sorting and filtering conditions. Everything works out of the box;
+- it can be much faster because of the data size, count of sql queries performed (for each relation you will not need any additional query);
+- since this is just a simple mapping UI on the sql view it lacks some domain logic that is in your entities, so if you have some methods like `isActive`,
+`isDeleted` or others that will influence the UI, you will need to duplicate them in this class too.
+
+
+### Multiple GridViews on one page
+
+You can use more than one GridView on a single page but some additional configuration is needed so that
+they do not interfere with each other.
+When using multiple instances of GridView you have to configure different parameter names for
+the generated sort and pagination links so that each GridView has its own individual sorting and pagination.
+You do so by setting the [[yii\data\Sort::sortParam|sortParam]] and [[yii\data\Pagination::pageParam|pageParam]]
+of the dataProvider's [[yii\data\BaseDataProvider::$sort|sort]] and [[yii\data\BaseDataProvider::$pagination|pagination]]
+instances.
+
+Assume we want to list the `Post` and `User` models for which we have already prepared two data providers
+in `$userProvider` and `$postProvider`:
+
+```php
+use yii\grid\GridView;
+
+$userProvider->pagination->pageParam = 'user-page';
+$userProvider->sort->sortParam = 'user-sort';
+
+$postProvider->pagination->pageParam = 'post-page';
+$postProvider->sort->sortParam = 'post-sort';
+
+echo '<h1>Users</h1>';
+echo GridView::widget([
+    'dataProvider' => $userProvider,
+]);
+
+echo '<h1>Posts</h1>';
+echo GridView::widget([
+    'dataProvider' => $postProvider,
+]);
+```
+
+### Using GridView with Pjax
+
+TBD
+Working with Client Scripts
+===========================
+
+> Note: This section is under development.
+
+### Registering scripts
+
+With the [[yii\web\View]] object you can register scripts. There are two dedicated methods for it:
+[[yii\web\View::registerJs()|registerJs()]] for inline scripts and
+[[yii\web\View::registerJsFile()|registerJsFile()]] for external scripts.
+Inline scripts are useful for configuration and dynamically generated code.
+The method for adding these can be used as follows:
+
+```php
+$this->registerJs("var options = ".json_encode($options).";", View::POS_END, 'my-options');
+```
+
+The first argument is the actual JS code we want to insert into the page. The second argument
+determines where script should be inserted into the page. Possible values are:
+
+- [[yii\web\View::POS_HEAD|View::POS_HEAD]] for head section.
+- [[yii\web\View::POS_BEGIN|View::POS_BEGIN]] for right after opening `<body>`.
+- [[yii\web\View::POS_END|View::POS_END]] for right before closing `</body>`.
+- [[yii\web\View::POS_READY|View::POS_READY]] for executing code on document `ready` event. This will register [[yii\web\JqueryAsset|jQuery]] automatically.
+- [[yii\web\View::POS_LOAD|View::POS_LOAD]] for executing code on document `load` event. This will register [[yii\web\JqueryAsset|jQuery]] automatically.
+
+The last argument is a unique script ID that is used to identify code block and replace existing one with the same ID
+instead of adding a new one. If you don't provide it, the JS code itself will be used as the ID.
+
+An external script can be added like the following:
+
+```php
+$this->registerJsFile('http://example.com/js/main.js', ['depends' => [JqueryAsset::className()]]);
+```
+
+The arguments for [[yii\web\View::registerJsFile()|registerJsFile()]] are similar to those for
+[[yii\web\View::registerCssFile()|registerCssFile()]]. In the above example,
+we register the `main.js` file with the dependency on `JqueryAsset`. This means the `main.js` file
+will be added AFTER `jquery.js`. Without this dependency specification, the relative order between
+`main.js` and `jquery.js` would be undefined.
+
+Like for [[yii\web\View::registerCssFile()|registerCssFile()]], it is also highly recommended that you use
+[asset bundles](structure-assets.md) to register external JS files rather than using [[yii\web\View::registerJsFile()|registerJsFile()]].
+
+
+### Registering asset bundles
+
+As was mentioned earlier it's preferred to use asset bundles instead of using CSS and JavaScript directly. You can get
+details on how to define asset bundles in [asset manager](structure-assets.md) section of the guide. As for using already defined
+asset bundle, it's very straightforward:
+
+```php
+\frontend\assets\AppAsset::register($this);
+```
+
+
+
+### Registering CSS
+
+You can register CSS using [[yii\web\View::registerCss()|registerCss()]] or [[yii\web\View::registerCssFile()|registerCssFile()]].
+The former registers a block of CSS code while the latter registers an external CSS file. For example,
+
+```php
+$this->registerCss("body { background: #f00; }");
+```
+
+The code above will result in adding the following to the head section of the page:
+
+```html
+<style>
+body { background: #f00; }
+</style>
+```
+
+If you want to specify additional properties of the style tag, pass an array of name-values to the third argument.
+If you need to make sure there's only a single style tag use fourth argument as was mentioned in meta tags description.
+
+```php
+$this->registerCssFile("http://example.com/css/themes/black-and-white.css", [
+    'depends' => [BootstrapAsset::className()],
+    'media' => 'print',
+], 'css-print-theme');
+```
+
+The code above will add a link to CSS file to the head section of the page.
+
+* The first argument specifies the CSS file to be registered.
+* The second argument specifies the HTML attributes for the resulting `<link>` tag. The option `depends`
+  is specially handled. It specifies which asset bundles this CSS file depends on. In this case, the dependent
+  asset bundle is [[yii\bootstrap\BootstrapAsset|BootstrapAsset]]. This means the CSS file will be added
+  *after* the CSS files in [[yii\bootstrap\BootstrapAsset|BootstrapAsset]].
+* The last argument specifies an ID identifying this CSS file. If it is not provided, the URL of the CSS file will be
+  used instead.
+
+
+It is highly recommended that you use [asset bundles](structure-assets.md) to register external CSS files rather than
+using [[yii\web\View::registerCssFile()|registerCssFile()]]. Using asset bundles allows you to combine and compress
+multiple CSS files, which is desirable for high traffic websites.
+Theming
+=======
+
+> Note: This section is under development.
+
+A theme is a directory of view and layout files. Each file of the theme overrides corresponding file of an application
+when rendered. A single application may use multiple themes and each may provide totally different experiences. At any
+time only one theme can be active.
+
+> Note: Themes are usually not meant to be redistributed since views are too application specific. If you want to
+  redistribute a customized look and feel, consider CSS and JavaScript files in the form of [asset bundles](structure-assets.md) instead.
+
+Configuring a theme
+-------------------
+
+Theme configuration is specified via the `view` component of the application. In order to set up a theme to work with basic
+application views, the following should be in your application config file:
+
+```php
+'components' => [
+    'view' => [
+        'theme' => [
+            'pathMap' => ['@app/views' => '@app/themes/basic'],
+            'baseUrl' => '@web/themes/basic',
+        ],
+    ],
+],
+```
+
+In the above, `pathMap` defines a map of original paths to themed paths while `baseUrl` defines the base URL for
+resources referenced by theme files.
+
+In our case `pathMap` is `['@app/views' => '@app/themes/basic']`. That means that every view in `@app/views` will be
+first searched under `@app/themes/basic` and if a view exists in the theme directory it will be used instead of the
+original view.
+
+For example, with a configuration above a themed version of a view file `@app/views/site/index.php` will be
+`@app/themes/basic/site/index.php`. It basically replaces `@app/views` in `@app/views/site/index.php` with
+`@app/themes/basic`.
+
+In order to configure theme runtime you can use the following code before rendering a view. Typically it will be
+placed in controller:
+
+```php
+$this->getView()->theme = Yii::createObject([
+    'class' => '\yii\base\Theme',
+    'pathMap' => ['@app/views' => '@app/themes/basic'],
+    'baseUrl' => '@web/themes/basic',
+]);
+```
+
+### Theming modules
+
+In order to theme modules, `pathMap` may look like the following:
+
+```php
+'components' => [
+    'view' => [
+        'theme' => [
+            'pathMap' => [
+                '@app/views' => '@app/themes/basic',
+                '@app/modules' => '@app/themes/basic/modules', // <-- !!!
+            ],
+        ],
+    ],
+],
+```
+
+It will allow you to theme `@app/modules/blog/views/comment/index.php` with `@app/themes/basic/modules/blog/views/comment/index.php`.
+
+### Theming widgets
+
+In order to theme a widget view located at `@app/widgets/currency/views/index.php`, you need the following configuration for
+the view component theme:
+
+```php
+'components' => [
+    'view' => [
+        'theme' => [
+            'pathMap' => ['@app/widgets' => '@app/themes/basic/widgets'],
+        ],
+    ],
+],
+```
+
+With the configuration above you can create a themed version of the `@app/widgets/currency/index.php` view in
+`@app/themes/basic/widgets/currency/index.php`.
+
+Using multiple paths
+--------------------
+
+It is possible to map a single path to multiple theme paths. For example,
+
+```php
+'pathMap' => [
+    '@app/views' => [
+        '@app/themes/christmas',
+        '@app/themes/basic',
+    ],
+]
+```
+
+In this case, first the view will be searched for in `@app/themes/christmas/site/index.php` then if it's not found it will check
+`@app/themes/basic/site/index.php`. If there's no view there as well, then the application view will be used.
+
+This ability is especially useful if you want to temporarily or conditionally override some views.
+Authentication
+==============
+
+> Note: This section is under development.
+
+Authentication is the act of verifying who a user is, and is the basis of the login process. Typically, authentication uses the combination of an identifier--a username or email address--and a password. The user submits these values  through a form, and the application then compares the submitted information against that previously stored (e.g., upon registration).
+
+In Yii, this entire process is performed semi-automatically, leaving the developer to merely implement [[yii\web\IdentityInterface]], the most important class in the authentication system. Typically, implementation of `IdentityInterface` is accomplished using the `User` model.
+
+You can find a fully featured example of authentication in the
+[advanced application template](tutorial-advanced-app.md). Below, only the interface methods are listed:
+
+```php
+class User extends ActiveRecord implements IdentityInterface
+{
+    // ...
+
+    /**
+     * Finds an identity by the given ID.
+     *
+     * @param string|integer $id the ID to be looked for
+     * @return IdentityInterface|null the identity object that matches the given ID.
+     */
+    public static function findIdentity($id)
+    {
+        return static::findOne($id);
+    }
+
+    /**
+     * Finds an identity by the given token.
+     *
+     * @param string $token the token to be looked for
+     * @return IdentityInterface|null the identity object that matches the given token.
+     */
+    public static function findIdentityByAccessToken($token, $type = null)
+    {
+        return static::findOne(['access_token' => $token]);
+    }
+
+    /**
+     * @return int|string current user ID
+     */
+    public function getId()
+    {
+        return $this->id;
+    }
+
+    /**
+     * @return string current user auth key
+     */
+    public function getAuthKey()
+    {
+        return $this->auth_key;
+    }
+
+    /**
+     * @param string $authKey
+     * @return boolean if auth key is valid for current user
+     */
+    public function validateAuthKey($authKey)
+    {
+        return $this->getAuthKey() === $authKey;
+    }
+}
+```
+
+Two of the outlined methods are simple: `findIdentity` is provided with an  ID value and returns a model instance
+associated with that ID. The `getId` method returns the ID itself. Two of the other methods – `getAuthKey` and
+`validateAuthKey` – are used to provide extra security to the "remember me" cookie. The `getAuthKey` method should
+return a string that is unique for each user. You can reliably create a unique string using
+`Yii::$app->getSecurity()->generateRandomString()`. It's a good idea to also save this as part of the user's record:
+
+```php
+public function beforeSave($insert)
+{
+    if (parent::beforeSave($insert)) {
+        if ($this->isNewRecord) {
+            $this->auth_key = Yii::$app->getSecurity()->generateRandomString();
+        }
+        return true;
+    }
+    return false;
+}
+```
+
+The `validateAuthKey` method just needs to compare the `$authKey` variable, passed as a parameter (itself retrieved from a cookie), with the value fetched from the database.
+Authorization
+=============
+
+> Note: This section is under development.
+
+Authorization is the process of verifying that a user has enough permission to do something. Yii provides two authorization
+methods: Access Control Filter (ACF) and Role-Based Access Control (RBAC).
+
+
+Access Control Filter
+---------------------
+
+Access Control Filter (ACF) is a simple authorization method that is best used by applications that only need some
+simple access control. As its name indicates, ACF is an action filter that can be attached to a controller or a module
+as a behavior. ACF will check a set of [[yii\filters\AccessControl::rules|access rules]] to make sure the current user
+can access the requested action.
+
+The code below shows how to use ACF which is implemented as [[yii\filters\AccessControl]]:
+
+```php
+use yii\filters\AccessControl;
+
+class SiteController extends Controller
+{
+    public function behaviors()
+    {
+        return [
+            'access' => [
+                'class' => AccessControl::className(),
+                'only' => ['login', 'logout', 'signup'],
+                'rules' => [
+                    [
+                        'allow' => true,
+                        'actions' => ['login', 'signup'],
+                        'roles' => ['?'],
+                    ],
+                    [
+                        'allow' => true,
+                        'actions' => ['logout'],
+                        'roles' => ['@'],
+                    ],
+                ],
+            ],
+        ];
+    }
+    // ...
+}
+```
+
+In the code above ACF is attached to the `site` controller as a behavior. This is the typical way of using an action
+filter. The `only` option specifies that the ACF should only be applied to `login`, `logout` and `signup` actions.
+The `rules` option specifies the [[yii\filters\AccessRule|access rules]], which reads as follows:
+
+- Allow all guest (not yet authenticated) users to access 'login' and 'signup' actions. The `roles` option
+  contains a question mark `?` which is a special token recognized as "guests".
+- Allow authenticated users to access 'logout' action. The `@` character is another special token recognized as
+  authenticated users.
+
+When ACF performs authorization check, it will examine the rules one by one from top to bottom until it finds
+a match. The `allow` value of the matching rule will then be used to judge if the user is authorized. If none
+of the rules matches, it means the user is NOT authorized and ACF will stop further action execution.
+
+By default, ACF does only of the followings when it determines a user is not authorized to access the current action:
+
+* If the user is a guest, it will call [[yii\web\User::loginRequired()]], which may redirect the browser to the login page.
+* If the user is already authenticated, it will throw a [[yii\web\ForbiddenHttpException]].
+
+You may customize this behavior by configuring the [[yii\filters\AccessControl::denyCallback]] property:
+
+```php
+[
+    'class' => AccessControl::className(),
+    'denyCallback' => function ($rule, $action) {
+        throw new \Exception('You are not allowed to access this page');
+    }
+]
+```
+
+[[yii\filters\AccessRule|Access rules]] support many options. Below is a summary of the supported options.
+You may also extend [[yii\filters\AccessRule]] to create your own customized access rule classes.
+
+ * [[yii\filters\AccessRule::allow|allow]]: specifies whether this is an "allow" or "deny" rule.
+
+ * [[yii\filters\AccessRule::actions|actions]]: specifies which actions this rule matches. This should
+be an array of action IDs. The comparison is case-sensitive. If this option is empty or not set,
+it means the rule applies to all actions.
+
+ * [[yii\filters\AccessRule::controllers|controllers]]: specifies which controllers this rule
+matches. This should be an array of controller IDs. The comparison is case-sensitive. If this option is
+empty or not set, it means the rule applies to all controllers.
+
+ * [[yii\filters\AccessRule::roles|roles]]: specifies which user roles that this rule matches.
+   Two special roles are recognized, and they are checked via [[yii\web\User::isGuest]]:
+
+     - `?`: matches a guest user (not authenticated yet)
+     - `@`: matches an authenticated user
+
+   Using other role names requires RBAC (to be described in the next section), and [[yii\web\User::can()]] will be called.
+   If this option is empty or not set, it means this rule applies to all roles.
+
+ * [[yii\filters\AccessRule::ips|ips]]: specifies which [[yii\web\Request::userIP|client IP addresses]] this rule matches.
+An IP address can contain the wildcard `*` at the end so that it matches IP addresses with the same prefix.
+For example, '192.168.*' matches all IP addresses in the segment '192.168.'. If this option is empty or not set,
+it means this rule applies to all IP addresses.
+
+ * [[yii\filters\AccessRule::verbs|verbs]]: specifies which request method (e.g. `GET`, `POST`) this rule matches.
+The comparison is case-insensitive.
+
+ * [[yii\filters\AccessRule::matchCallback|matchCallback]]: specifies a PHP callable that should be called to determine
+if this rule should be applied.
+
+ * [[yii\filters\AccessRule::denyCallback|denyCallback]]: specifies a PHP callable that should be called when this rule
+will deny the access.
+
+Below is an example showing how to make use of the `matchCallback` option, which allows you to write arbitrary access
+check logic:
+
+```php
+use yii\filters\AccessControl;
+
+class SiteController extends Controller
+{
+    public function behaviors()
+    {
+        return [
+            'access' => [
+                'class' => AccessControl::className(),
+                'only' => ['special-callback'],
+                'rules' => [
+                    [
+                        'actions' => ['special-callback'],
+                        'allow' => true,
+                        'matchCallback' => function ($rule, $action) {
+                            return date('d-m') === '31-10';
+                        }
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    // Match callback called! This page can be accessed only each October 31st
+    public function actionSpecialCallback()
+    {
+        return $this->render('happy-halloween');
+    }
+}
+```
+
+
+Role based access control (RBAC)
+--------------------------------
+
+Role-Based Access Control (RBAC) provides a simple yet powerful centralized access control. Please refer to
+the [Wikipedia](http://en.wikipedia.org/wiki/Role-based_access_control) for details about comparing RBAC
+with other more traditional access control schemes.
+
+Yii implements a General Hierarchical RBAC, following the [NIST RBAC model](http://csrc.nist.gov/rbac/sandhu-ferraiolo-kuhn-00.pdf).
+It provides the RBAC functionality through the [[yii\rbac\ManagerInterface|authManager]] [application component](structure-application-components.md).
+
+Using RBAC involves two parts of work. The first part is to build up the RBAC authorization data, and the second
+part is to use the authorization data to perform access check in places where it is needed.
+
+To facilitate our description next, we will first introduce some basic RBAC concepts.
+
+
+### Basic Concepts
+
+A role represents a collection of *permissions* (e.g. creating posts, updating posts). A role may be assigned
+to one or multiple users. To check if a user has a specified permission, we may check if the user is assigned
+with a role that contains that permission.
+
+Associated with each role or permission, there may be a *rule*. A rule represents a piece of code that will be
+executed during access check to determine if the corresponding role or permission applies to the current user.
+For example, the "update post" permission may have a rule that checks if the current user is the post creator.
+During access checking, if the user is NOT the post creator, he/she will be considered not having the "update post" permission.
+
+Both roles and permissions can be organized in a hierarchy. In particular, a role may consist of other roles or permissions;
+and a permission may consist of other permissions. Yii implements a *partial order* hierarchy which includes the
+more special *tree* hierarchy. While a role can contain a permission, it is not true vice versa.
+
+
+### Configuring RBAC Manager
+
+Before we set off to define authorization data and perform access checking, we need to configure the
+[[yii\base\Application::authManager|authManager]] application component. Yii provides two types of authorization managers:
+[[yii\rbac\PhpManager]] and [[yii\rbac\DbManager]]. The former uses a PHP script file to store authorization
+data, while the latter stores authorization data in a database. You may consider using the former if your application
+does not require very dynamic role and permission management.
+
+#### configuring authManager with `PhpManager`
+
+The following code shows how to configure the `authManager` in the application configuration using the [[yii\rbac\PhpManager]] class:
+
+```php
+return [
+    // ...
+    'components' => [
+        'authManager' => [
+            'class' => 'yii\rbac\PhpManager',
+        ],
+        // ...
+    ],
+];
+```
+
+The `authManager` can now be accessed via `\Yii::$app->authManager`.
+
+> Tip: By default, [[yii\rbac\PhpManager]] stores RBAC data in files under `@app/rbac/` directory. Make sure the directory
+  and all the files in it are writable by the Web server process if permissions hierarchy needs to be changed online.
+
+#### configuring authManager with `DbManager`
+
+The following code shows how to configure the `authManager` in the application configuration using the [[yii\rbac\DbManager]] class:
+
+```php
+return [
+    // ...
+    'components' => [
+        'authManager' => [
+            'class' => 'yii\rbac\DbManager',
+        ],
+        // ...
+    ],
+];
+```
+
+`DbManager` uses four database tables to store its data: 
+
+- [[yii\rbac\DbManager::$itemTable|itemTable]]: the table for storing authorization items. Defaults to "auth_item".
+- [[yii\rbac\DbManager::$itemChildTable|itemChildTable]]: the table for storing authorization item hierarchy. Defaults to "auth_item_child".
+- [[yii\rbac\DbManager::$assignmentTable|assignmentTable]]: the table for storing authorization item assignments. Defaults to "auth_assignment".
+- [[yii\rbac\DbManager::$ruleTable|ruleTable]]: the table for storing rules. Defaults to "auth_rule".
+
+Before you can go on you need to create those tables in the database. To do this, you can use the migration stored in `@yii/rbac/migrations`:
+
+`yii migrate --migrationPath=@yii/rbac/migrations`
+
+The `authManager` can now be accessed via `\Yii::$app->authManager`.
+
+### Building Authorization Data
+
+Building authorization data is all about the following tasks:
+
+- defining roles and permissions;
+- establishing relations among roles and permissions;
+- defining rules;
+- associating rules with roles and permissions;
+- assigning roles to users.
+
+Depending on authorization flexibility requirements the tasks above could be done in different ways.
+
+If your permissions hierarchy doesn't change at all and you have a fixed number of users you can create a
+[console command](tutorial-console.md#create-command) that will initialize authorization data once via APIs offered by `authManager`:
+
+```php
+<?php
+namespace app\commands;
+
+use Yii;
+use yii\console\Controller;
+
+class RbacController extends Controller
+{
+    public function actionInit()
+    {
+        $auth = Yii::$app->authManager;
+
+        // add "createPost" permission
+        $createPost = $auth->createPermission('createPost');
+        $createPost->description = 'Create a post';
+        $auth->add($createPost);
+
+        // add "updatePost" permission
+        $updatePost = $auth->createPermission('updatePost');
+        $updatePost->description = 'Update post';
+        $auth->add($updatePost);
+
+        // add "author" role and give this role the "createPost" permission
+        $author = $auth->createRole('author');
+        $auth->add($author);
+        $auth->addChild($author, $createPost);
+
+        // add "admin" role and give this role the "updatePost" permission
+        // as well as the permissions of the "author" role
+        $admin = $auth->createRole('admin');
+        $auth->add($admin);
+        $auth->addChild($admin, $updatePost);
+        $auth->addChild($admin, $author);
+
+        // Assign roles to users. 1 and 2 are IDs returned by IdentityInterface::getId()
+        // usually implemented in your User model.
+        $auth->assign($author, 2);
+        $auth->assign($admin, 1);
+    }
+}
+```
+
+After executing the command with `yii rbac/init` we'll get the following hierarchy:
+
+![Simple RBAC hierarchy](images/rbac-hierarchy-1.png "Simple RBAC hierarchy")
+
+Author can create post, admin can update post and do everything author can.
+
+If your application allows user signup you need to assign roles to these new users once. For example, in order for all
+signed up users to become authors in your advanced application template you need to modify `frontend\models\SignupForm::signup()`
+as follows:
+
+```php
+public function signup()
+{
+    if ($this->validate()) {
+        $user = new User();
+        $user->username = $this->username;
+        $user->email = $this->email;
+        $user->setPassword($this->password);
+        $user->generateAuthKey();
+        $user->save(false);
+
+        // the following three lines were added:
+        $auth = Yii::$app->authManager;
+        $authorRole = $auth->getRole('author');
+        $auth->assign($authorRole, $user->getId());
+
+        return $user;
+    }
+
+    return null;
+}
+```
+
+For applications that require complex access control with dynamically updated authorization data, special user interfaces
+(i.e. admin panel) may need to be developed using APIs offered by `authManager`.
+
+
+### Using Rules
+
+As aforementioned, rules add additional constraint to roles and permissions. A rule is a class extending
+from [[yii\rbac\Rule]]. It must implement the [[yii\rbac\Rule::execute()|execute()]] method. In the hierarchy we've
+created previously author cannot edit his own post. Let's fix it. First we need a rule to verify that the user is the post author:
+
+```php
+namespace app\rbac;
+
+use yii\rbac\Rule;
+
+/**
+ * Checks if authorID matches user passed via params
+ */
+class AuthorRule extends Rule
+{
+    public $name = 'isAuthor';
+
+    /**
+     * @param string|integer $user the user ID.
+     * @param Item $item the role or permission that this rule is associated with
+     * @param array $params parameters passed to ManagerInterface::checkAccess().
+     * @return boolean a value indicating whether the rule permits the role or permission it is associated with.
+     */
+    public function execute($user, $item, $params)
+    {
+        return isset($params['post']) ? $params['post']->createdBy == $user : false;
+    }
+}
+```
+
+The rule above checks if the `post` is created by `$user`. We'll create a special permission `updateOwnPost` in the
+command we've used previously:
+
+```php
+$auth = Yii::$app->authManager;
+
+// add the rule
+$rule = new \app\rbac\AuthorRule;
+$auth->add($rule);
+
+// add the "updateOwnPost" permission and associate the rule with it.
+$updateOwnPost = $auth->createPermission('updateOwnPost');
+$updateOwnPost->description = 'Update own post';
+$updateOwnPost->ruleName = $rule->name;
+$auth->add($updateOwnPost);
+
+// "updateOwnPost" will be used from "updatePost"
+$auth->addChild($updateOwnPost, $updatePost);
+
+// allow "author" to update their own posts
+$auth->addChild($author, $updateOwnPost);
+```
+
+Now we've got the following hierarchy:
+
+![RBAC hierarchy with a rule](images/rbac-hierarchy-2.png "RBAC hierarchy with a rule")
+
+### Access Check
+
+With the authorization data ready, access check is as simple as a call to the [[yii\rbac\ManagerInterface::checkAccess()]]
+method. Because most access check is about the current user, for convenience Yii provides a shortcut method
+[[yii\web\User::can()]], which can be used like the following:
+
+```php
+if (\Yii::$app->user->can('createPost')) {
+    // create post
+}
+```
+
+If the current user is Jane with ID=1 we're starting at `createPost` and trying to get to `Jane`:
+
+![Access check](images/rbac-access-check-1.png "Access check")
+
+In order to check if user can update post we need to pass an extra parameter that is required by the `AuthorRule` described before:
+
+```php
+if (\Yii::$app->user->can('updatePost', ['post' => $post])) {
+    // update post
+}
+```
+
+Here's what happens if current user is John:
+
+
+![Access check](images/rbac-access-check-2.png "Access check")
+
+We're starting with the `updatePost` and going through `updateOwnPost`. In order to pass it `AuthorRule` should return
+`true` from its `execute` method. The method receives its `$params` from `can` method call so the value is
+`['post' => $post]`. If everything is OK we're getting to `author` that is assigned to John.
+
+In case of Jane it is a bit simpler since she's an admin:
+
+![Access check](images/rbac-access-check-3.png "Access check")
+
+### Using Default Roles
+
+A default role is a role that is *implicitly* assigned to *all* users. The call to [[yii\rbac\ManagerInterface::assign()]]
+is not needed, and the authorization data does not contain its assignment information.
+
+A default role is usually associated with a rule which determines if the role applies to the user being checked.
+
+Default roles are often used in applications which already have some sort of role assignment. For example, an application
+may have a "group" column in its user table to represent which privilege group each user belongs to.
+If each privilege group can be mapped to a RBAC role, you can use the default role feature to automatically
+assign each user to a RBAC role. Let's use an example to show how this can be done.
+
+Assume in the user table, you have a `group` column which uses 1 to represent the administrator group and 2 the author group.
+You plan to have two RBAC roles `admin` and `author` to represent the permissions for these two groups, respectively.
+You can set up the RBAC data as follows,
+
+
+```php
+namespace app\rbac;
+
+use Yii;
+use yii\rbac\Rule;
+
+/**
+ * Checks if user group matches
+ */
+class UserGroupRule extends Rule
+{
+    public $name = 'userGroup';
+
+    public function execute($user, $item, $params)
+    {
+        if (!Yii::$app->user->isGuest) {
+            $group = Yii::$app->user->identity->group;
+            if ($item->name === 'admin') {
+                return $group == 1;
+            } elseif ($item->name === 'author') {
+                return $group == 1 || $group == 2;
+            }
+        }
+        return false;
+    }
+}
+
+$auth = Yii::$app->authManager;
+
+$rule = new \app\rbac\UserGroupRule;
+$auth->add($rule);
+
+$author = $auth->createRole('author');
+$author->ruleName = $rule->name;
+$auth->add($author);
+// ... add permissions as children of $author ...
+
+$admin = $auth->createRole('admin');
+$admin->ruleName = $rule->name;
+$auth->add($admin);
+$auth->addChild($admin, $author);
+// ... add permissions as children of $admin ...
+```
+
+Note that in the above, because "author" is added as a child of "admin", when you implement the `execute()` method
+of the rule class, you need to respect this hierarchy as well. That is why when the role name is "author",
+the `execute()` method will return true if the user group is either 1 or 2 (meaning the user is in either "admin"
+group or "author" group).
+
+Next, configure `authManager` by listing the two roles in [[yii\rbac\BaseManager::$defaultRoles]]:
+
+```php
+return [
+    // ...
+    'components' => [
+        'authManager' => [
+            'class' => 'yii\rbac\PhpManager',
+            'defaultRoles' => ['admin', 'author'],
+        ],
+        // ...
+    ],
+];
+```
+
+Now if you perform an access check, both of the `admin` and `author` roles will be checked by evaluating
+the rules associated with them. If the rule returns true, it means the role applies to the current user.
+Based on the above rule implementation, this means if the `group` value of a user is 1, the `admin` role
+would apply to the user; and if the `group` value is 2, the `author` role would apply.
+Security
+========
+
+> Note: This section is under development.
+
+Good security is vital to the health and success of any application. Unfortunately, many developers cut corners when it comes to security, either due to a lack of understanding or because implementation is too much of a hurdle. To make your Yii powered application as secure as possible, Yii has included several excellent and easy to use security features.
+
+
+Hashing and verifying passwords
+-------------------------------
+
+Most developers know that passwords cannot be stored in plain text, but many developers believe it's still safe to hash passwords using `md5` or `sha1`. There was a time when using the aforementioned hashing algorithms was sufficient, but modern hardware makes it possible to reverse such hashes very quickly using brute force attacks.
+
+In order to provide increased security for user passwords, even in the worst case scenario (your application is breached), you need to use a hashing algorithm that is resilient against brute force attacks. The best current choice is `bcrypt`. In PHP, you can create a `bcrypt` hash  using the [crypt function](http://php.net/manual/en/function.crypt.php). Yii provides two helper functions which make using `crypt` to securely generate and verify hashes easier.
+
+When a user provides a password for the first time (e.g., upon registration), the password needs to be hashed:
+
+
+```php
+$hash = Yii::$app->getSecurity()->generatePasswordHash($password);
+```
+
+The hash can then be associated with the corresponding model attribute, so it can be stored in the database for later use.
+
+When a user attempts to log in, the submitted password must be verified against the previously hashed and stored password:
+
+
+```php
+if (Yii::$app->getSecurity()->validatePassword($password, $hash)) {
+    // all good, logging user in
+} else {
+    // wrong password
+}
+```
+
+Generating Pseudorandom data
+-----------
+
+Pseudorandom data is useful in many situations. For example when resetting a password via email you need to generate a token, save it to the database, and send it via email to end user which in turn will allow them to prove ownership of that account. It is very important that this token be unique and hard to guess, else there is a possibility that attacker can predict the token's value and reset the user's password.
+
+Yii security helper makes generating pseudorandom data simple:
+
+
+```php
+$key = Yii::$app->getSecurity()->generateRandomString();
+```
+
+Note that you need to have the `openssl` extension installed in order to generate cryptographically secure random data.
+
+Encryption and decryption
+-------------------------
+
+Yii provides convenient helper functions that allow you to encrypt/decrypt data using a secret key. The data is passed through the encryption function so that only the person which has the secret key will be able to decrypt it.
+For example, we need to store some information in our database but we need to make sure only the user which has the secret key can view it (even if the application database is compromised):
+
+
+```php
+// $data and $secretKey are obtained from the form
+$encryptedData = Yii::$app->getSecurity()->encryptByPassword($data, $secretKey);
+// store $encryptedData to database
+```
+
+Subsequently when user wants to read the data:
+
+```php
+// $secretKey is obtained from user input, $encryptedData is from the database
+$data = Yii::$app->getSecurity()->decryptByPassword($encryptedData, $secretKey);
+```
+
+Confirming data integrity
+--------------------------------
+
+There are situations in which you need to verify that your data hasn't been tampered with by a third party or even corrupted in some way. Yii provides an easy way to confirm data integrity in the form of two helper functions.
+
+Prefix the data with a hash generated from the secret key and data
+
+
+```php
+// $secretKey our application or user secret, $genuineData obtained from a reliable source
+$data = Yii::$app->getSecurity()->hashData($genuineData, $secretKey);
+```
+
+Checks if the data integrity has been compromised
+
+```php
+// $secretKey our application or user secret, $data obtained from an unreliable source
+$data = Yii::$app->getSecurity()->validateData($data, $secretKey);
+```
+
+
+todo: XSS prevention, CSRF prevention, cookie protection, refer to 1.1 guide
+
+You also can disable CSRF validation per controller and/or action, by setting its property:
+
+```php
+namespace app\controllers;
+
+use yii\web\Controller;
+
+class SiteController extends Controller
+{
+    public $enableCsrfValidation = false;
+
+    public function actionIndex()
+    {
+        // CSRF validation will not be applied to this and other actions
+    }
+
+}
+```
+
+To disable CSRF validation per custom actions you can do:
+
+```php
+namespace app\controllers;
+
+use yii\web\Controller;
+
+class SiteController extends Controller
+{
+    public function beforeAction($action)
+    {
+        // ...set `$this->enableCsrfValidation` here based on some conditions...
+        // call parent method that will check CSRF if such property is true.
+        return parent::beforeAction($action);
+    }
+}
+```
+
+Securing Cookies
+----------------
+
+- validation
+- httpOnly is default
+
+See also
+--------
+
+- [Views security](structure-views.md#security)
+
+Auth Clients
+============
+
+> Note: This section is under development.
+>
+> It has no content yet.
+Security best practices
+=======================
+
+Below we'll review common security principles and describe how to avoid threats when developing applications using Yii.
+
+Basic principles
+----------------
+
+There are two main principles when it comes to security no matter which application is being developed:
+
+1. Filter input.
+2. Escape output.
+
+
+### Filter input
+
+Filter input means that input should never be considered safe and you should always check if the value you've got is
+actually among allowed ones i.e. if we know that sorting could be done by three fields `title`, `created_at` and `status`
+and the field could be supplied via used input it's better to check the value we've got right where we're receiving it.
+In terms of basic PHP that would look like the following:
+
+```php
+$sortBy = $_GET['sort'];
+if (!in_array($sortBy, ['title', 'created_at', 'status'])) {
+	throw new Exception('Invalid sort value.');
+}
+```
+
+In Yii, most probably you'll use [form validation](input-validation.md) to do alike checks.
+
+
+### Escape output
+
+Escape output means that depending on context where we're using data it should be escaped i.e. in context of HTML you
+should escape `<`, `>` and alike special characters. In context of JavaScript or SQL it will be different set of characters.
+Since it's error-prone to escape everything manually Yii provides various tools to perform escaping for different
+contexts.
+
+Avoiding SQL injections
+-----------------------
+
+SQL injection happens when query text is formed by concatenating unescaped strings such as the following:
+
+```php
+$username = $_GET['username'];
+$sql = "SELECT * FROM user WHERE username = '$username'";
+```
+
+Instead of supplying correct username attacker could give your applications something like `'; DROP TABLE user; --`.
+Resulting SQL will be the following:
+
+```sql
+SELECT * FROM user WHERE username = ''; DROP TABLE user; --'
+```
+
+This is valid query that will search for users with empty username and then will drop `user` table most probably
+resulting in broken website and data loss (you've set up regular backups, right?).
+
+In Yii most of database querying happens via [Active Record](db-active-record.md) which properly uses PDO prepared
+statements internally. In case of prepared statements it's not possible to manipulate query as was demonstrated above.
+
+Still, sometimes you need [raw queries](db-dao.md) or [query builder](db-query-builder.md). In this case you should use
+safe ways of passing data. If data is used for column values it's preferred to use prepared statements:
+
+```php
+// query builder
+$userIDs = (new Query())
+    ->select('id')
+    ->from('user')
+    ->where('status=:status', [':status' => $status])
+    ->all();
+
+// DAO
+$userIDs = $connection
+    ->createCommand('SELECT id FROM user where status=:status')
+    ->bindValues([':status' => $status])
+    ->queryColumn();
+```
+
+If data is used to specify column names or table names the best thing to do is to allow only predefined set of values:
+ 
+```php
+function actionList($orderBy = null)
+{
+    if (!in_array($orderBy, ['name', 'status'])) {
+        throw new BadRequestHttpException('Only name and status are allowed to order by.')
+    }
+    
+    // ...
+}
+```
+
+In case it's not possible, table and column names should be escaped. Yii has special syntax for such escaping
+which allows doing it the same way for all databases it supports:
+
+```php
+$sql = "SELECT COUNT([[$column]]) FROM {{table}}";
+$rowCount = $connection->createCommand($sql)->queryScalar();
+```
+
+You can get details about the syntax in [Quoting Table and Column Names](db-dao.md#quoting-table-and-column-names).
+
+
+Avoiding XSS
+------------
+
+XSS or cross-site scripting happens when output isn't escaped properly when outputting HTML to the browser. For example,
+if user can enter his name and instead of `Alexander` he enters `<script>alert('Hello!');</script>`, every page that
+outputs user name without escaping it will execute JavaScript `alert('Hello!');` resulting in alert box popping up
+in a browser. Depending on website instead of innocent alert such script could send messages using your name or even
+perform bank transactions.
+
+Avoiding XSS is quite easy in Yii. There are generally two cases:
+
+1. You want data to be outputted as plain text.
+2. You want data to be outputted as HTML.
+
+If all you need is plain text then escaping is as easy as the following:
+
+
+```php
+<?= \yii\helpers\Html::encode($username) ?>
+```
+
+If it should be HTML we could get some help from HtmlPurifier:
+
+```php
+<?= \yii\helpers\HtmlPurifier::process($description) ?>
+```
+
+Note that HtmlPurifier processing is quite heavy so consider adding caching.
+
+Avoiding CSRF
+-------------
+
+TBD: what's CSRF, how it works, intro
+
+1. Follow HTTP specification i.e. GET should not change application state.
+2. Keep Yii CSRF protection enabled.
+
+TBD: how CSRF protection works
+
+
+Avoiding file exposure
+----------------------
+
+By default server webroot is meant to be pointed to `web` directory where `index.php` is. In case of shared hosting
+environments it could be impossible to achieve so we'll end up with all the code, configs and logs in server webroot.
+
+If it's the case don't forget to deny access to everything except `web`. If it can't be done consider hosting your
+application elsewhere.
+
+Avoiding debug info and tools at production
+-------------------------------------------
+
+In debug mode Yii shows quite verbose errors which are certainly helpful for development. The thing is that these
+verbose errors are handy for attacker as well since these could reveal database structure, configuration values and
+parts of your code. Never run production applications with `YII_DEBUG` set to `true` in your `index.php`.
+
+You should never enalble Gii at production. It could be used to get information about database structure, code and to
+simply rewrite code with what's generated by Gii.
+
+Debug toolbar should be avoided at production unless really necessary. It exposes all the application and config
+details possible. If you absolutely need it check twice that access is proerly restricted to your IP only.Caching
+=======
+
+Caching is a cheap and effective way to improve the performance of a Web application. By storing relatively
+static data in cache and serving it from cache when requested, the application saves the time that would be
+required to generate the data from scratch every time.
+
+Caching can occur at different levels and places in a Web application. On the server side, at the lower level,
+cache may be used to store basic data, such as a list of most recent article information fetched from database;
+and at the higher level, cache may be used to store fragments or whole of Web pages, such as the rendering result
+of the most recent articles. On the client side, HTTP caching may be used to keep most recently visited page content in
+the browser cache.
+
+Yii supports all these caching mechanisms:
+
+* [Data caching](caching-data.md)
+* [Fragment caching](caching-fragment.md)
+* [Page caching](caching-page.md)
+* [HTTP caching](caching-http.md)
+Data Caching
+============
+
+Data caching is about storing some PHP variable in cache and retrieving it later from cache.
+It is also the foundation for more advanced caching features, such as [query caching](#query-caching)
+and [page caching](caching-page.md).
+
+The following code is a typical usage pattern of data caching, where `$cache` refers to
+a [cache component](#cache-components):
+
+```php
+// try retrieving $data from cache
+$data = $cache->get($key);
+
+if ($data === false) {
+
+    // $data is not found in cache, calculate it from scratch
+
+    // store $data in cache so that it can be retrieved next time
+    $cache->set($key, $data);
+}
+
+// $data is available here
+```
+
+
+## Cache Components <a name="cache-components"></a>
+
+Data caching relies on the so-called *cache components* which represent various cache storage,
+such as memory, files, databases.
+
+Cache components are usually registered as [application components](structure-application-components.md) so
+that they can be globally configurable
+and accessible. The following code shows how to configure the `cache` application component to use
+[memcached](http://memcached.org/) with two cache servers:
+
+```php
+'components' => [
+    'cache' => [
+        'class' => 'yii\caching\MemCache',
+        'servers' => [
+            [
+                'host' => 'server1',
+                'port' => 11211,
+                'weight' => 100,
+            ],
+            [
+                'host' => 'server2',
+                'port' => 11211,
+                'weight' => 50,
+            ],
+        ],
+    ],
+],
+```
+
+You can then access the above cache component using the expression `Yii::$app->cache`.
+
+Because all cache components support the same set of APIs, you can swap the underlying cache component
+with a different one by reconfiguring it in the application configuration without modifying the code that uses the cache.
+For example, you can modify the above configuration to use [[yii\caching\ApcCache|APC cache]]:
+
+
+```php
+'components' => [
+    'cache' => [
+        'class' => 'yii\caching\ApcCache',
+    ],
+],
+```
+
+> Tip: You can register multiple cache application components. The component named `cache` is used
+  by default by many cache-dependent classes (e.g. [[yii\web\UrlManager]]).
+
+
+### Supported Cache Storage <a name="supported-cache-storage"></a>
+
+Yii supports a wide range of cache storage. The following is a summary:
+
+* [[yii\caching\ApcCache]]: uses PHP [APC](http://php.net/manual/en/book.apc.php) extension. This option can be
+  considered as the fastest one when dealing with cache for a centralized thick application (e.g. one
+  server, no dedicated load balancers, etc.).
+* [[yii\caching\DbCache]]: uses a database table to store cached data. To use this cache, you must
+  create a table as specified in [[yii\caching\DbCache::cacheTable]].
+* [[yii\caching\DummyCache]]: serves as a cache placeholder which does no real caching.
+  The purpose of this component is to simplify the code that needs to check the availability of cache.
+  For example, during development or if the server doesn't have actual cache support, you may configure
+  a cache component to use this cache. When an actual cache support is enabled, you can switch to use
+  the corresponding cache component. In both cases, you may use the same code
+  `Yii::$app->cache->get($key)` to attempt retrieving data from the cache without worrying that
+  `Yii::$app->cache` might be `null`.
+* [[yii\caching\FileCache]]: uses standard files to store cached data. This is particular suitable
+  to cache large chunk of data, such as page content.
+* [[yii\caching\MemCache]]: uses PHP [memcache](http://php.net/manual/en/book.memcache.php)
+  and [memcached](http://php.net/manual/en/book.memcached.php) extensions. This option can be considered as
+  the fastest one when dealing with cache in a distributed applications (e.g. with several servers, load
+  balancers, etc.)
+* [[yii\redis\Cache]]: implements a cache component based on [Redis](http://redis.io/) key-value store
+  (redis version 2.6.12 or higher is required).
+* [[yii\caching\WinCache]]: uses PHP [WinCache](http://iis.net/downloads/microsoft/wincache-extension)
+  ([see also](http://php.net/manual/en/book.wincache.php)) extension.
+* [[yii\caching\XCache]]: uses PHP [XCache](http://xcache.lighttpd.net/) extension.
+* [[yii\caching\ZendDataCache]]: uses
+  [Zend Data Cache](http://files.zend.com/help/Zend-Server-6/zend-server.htm#data_cache_component.htm)
+  as the underlying caching medium.
+
+
+> Tip: You may use different cache storage in the same application. A common strategy is to use memory-based
+  cache storage to store data that is small but constantly used (e.g. statistical data), and use file-based
+  or database-based cache storage to store data that is big and less frequently used (e.g. page content).
+
+
+## Cache APIs <a name="cache-apis"></a>
+
+All cache components have the same base class [[yii\caching\Cache]] and thus support the following APIs:
+
+* [[yii\caching\Cache::get()|get()]]: retrieves a data item from cache with a specified key. A false
+  value will be returned if the data item is not found in the cache or is expired/invalidated.
+* [[yii\caching\Cache::set()|set()]]: stores a data item identified by a key in cache.
+* [[yii\caching\Cache::add()|add()]]: stores a data item identified by a key in cache if the key is not found in the cache.
+* [[yii\caching\Cache::mget()|mget()]]: retrieves multiple data items from cache with the specified keys.
+* [[yii\caching\Cache::mset()|mset()]]: stores multiple data items in cache. Each item is identified by a key.
+* [[yii\caching\Cache::madd()|madd()]]: stores multiple data items in cache. Each item is identified by a key.
+  If a key already exists in the cache, the data item will be skipped.
+* [[yii\caching\Cache::exists()|exists()]]: returns a value indicating whether the specified key is found in the cache.
+* [[yii\caching\Cache::delete()|delete()]]: removes a data item identified by a key from the cache.
+* [[yii\caching\Cache::flush()|flush()]]: removes all data items from the cache.
+
+> Note: Do not cache a `false` boolean value directly because the [[yii\caching\Cache::get()|get()]] method uses
+`false` return value to indicate the data item is not found in the cache. You may put `false` in an array and cache
+this array instead to avoid this problem.
+
+Some cache storage, such as MemCache, APC, support retrieving multiple cached values in a batch mode,
+which may reduce the overhead involved in retrieving cached data. The APIs [[yii\caching\Cache::mget()|mget()]]
+and [[yii\caching\Cache::madd()|madd()]] are provided to exploit this feature. In case the underlying cache storage
+does not support this feature, it will be simulated.
+
+Because [[yii\caching\Cache]] implements `ArrayAccess`, a cache component can be used like an array. The followings
+are some examples:
+
+```php
+$cache['var1'] = $value1;  // equivalent to: $cache->set('var1', $value1);
+$value2 = $cache['var2'];  // equivalent to: $value2 = $cache->get('var2');
+```
+
+
+### Cache Keys <a name="cache-keys"></a>
+
+Each data item stored in cache is uniquely identified by a key. When you store a data item in cache,
+you have to specify a key for it. Later when you retrieve the data item from cache, you should provide
+the corresponding key.
+
+You may use a string or an arbitrary value as a cache key. When a key is not a string, it will be automatically
+serialized into a string.
+
+A common strategy of defining a cache key is to include all determining factors in terms of an array.
+For example, [[yii\db\Schema]] uses the following key to cache schema information about a database table:
+
+```php
+[
+    __CLASS__,              // schema class name
+    $this->db->dsn,         // DB connection data source name
+    $this->db->username,    // DB connection login user
+    $name,                  // table name
+];
+```
+
+As you can see, the key includes all necessary information needed to uniquely specify a database table.
+
+When the same cache storage is used by different applications, you should specify a unique cache key prefix
+for each application to avoid conflicts of cache keys. This can be done by configuring the [[yii\caching\Cache::keyPrefix]]
+property. For example, in the application configuration you can write the following code:
+
+```php
+'components' => [
+    'cache' => [
+        'class' => 'yii\caching\ApcCache',
+        'keyPrefix' => 'myapp',       // a unique cache key prefix
+    ],
+],
+```
+
+To ensure interoperability, only alphanumeric characters should be used.
+
+
+### Cache Expiration <a name="cache-expiration"></a>
+
+A data item stored in a cache will remain there forever unless it is removed because of some caching policy
+enforcement (e.g. caching space is full and the oldest data are removed). To change this behavior, you can provide
+an expiration parameter when calling [[yii\caching\Cache::set()|set()]] to store a data item. The parameter
+indicates for how many seconds the data item can remain valid in the cache. When you call
+[[yii\caching\Cache::get()|get()]] to retrieve the data item, if it has passed the expiration time, the method
+will return false, indicating the data item is not found in the cache. For example,
+
+```php
+// keep the data in cache for at most 45 seconds
+$cache->set($key, $data, 45);
+
+sleep(50);
+
+$data = $cache->get($key);
+if ($data === false) {
+    // $data is expired or is not found in the cache
+}
+```
+
+
+### Cache Dependencies <a name="cache-dependencies"></a>
+
+Besides expiration setting, cached data item may also be invalidated by changes of the so-called *cache dependencies*.
+For example, [[yii\caching\FileDependency]] represents the dependency of a file's modification time.
+When this dependency changes, it means the corresponding file is modified. As a result, any outdated
+file content found in the cache should be invalidated and the [[yii\caching\Cache::get()|get()]] call
+should return false.
+
+Cache dependencies are represented as objects of [[yii\caching\Dependency]] descendant classes. When you call
+[[yii\caching\Cache::set()|set()]] to store a data item in the cache, you can pass along an associated cache
+dependency object. For example,
+
+```php
+// Create a dependency on the modification time of file example.txt.
+$dependency = new \yii\caching\FileDependency(['fileName' => 'example.txt']);
+
+// The data will expire in 30 seconds.
+// It may also be invalidated earlier if example.txt is modified.
+$cache->set($key, $data, 30, $dependency);
+
+// The cache will check if the data has expired.
+// It will also check if the associated dependency was changed.
+// It will return false if any of these conditions is met.
+$data = $cache->get($key);
+```
+
+Below is a summary of the available cache dependencies:
+
+- [[yii\caching\ChainedDependency]]: the dependency is changed if any of the dependencies on the chain is changed.
+- [[yii\caching\DbDependency]]: the dependency is changed if the query result of the specified SQL statement is changed.
+- [[yii\caching\ExpressionDependency]]: the dependency is changed if the result of the specified PHP expression is changed.
+- [[yii\caching\FileDependency]]: the dependency is changed if the file's last modification time is changed.
+- [[yii\caching\TagDependency]]: associates a cached data item with one or multiple tags. You may invalidate
+  the cached data items with the specified tag(s) by calling [[yii\caching\TagDependency::invalidate()]].
+
+
+## Query Caching <a name="query-caching"></a>
+
+Query caching is a special caching feature built on top of data caching. It is provided to cache the result
+of database queries.
+
+Query caching requires a [[yii\db\Connection|DB connection]] and a valid `cache` application component.
+The basic usage of query caching is as follows, assuming `$db` is a [[yii\db\Connection]] instance:
+
+```php
+$result = $db->cache(function ($db) {
+
+    // the result of the SQL query will be served from the cache
+    // if query caching is enabled and the query result is found in the cache
+    return $db->createCommand('SELECT * FROM customer WHERE id=1')->queryOne();
+
+});
+```
+
+Query caching can be used for [DAO](db-dao.md) as well as [ActiveRecord](db-active-record.md).
+
+> Info: Some DBMS (e.g. [MySQL](http://dev.mysql.com/doc/refman/5.1/en/query-cache.html))
+  also support query caching on the DB server side. You may choose to use either query caching mechanism.
+  The query caching described above has the advantage that you may specify flexible cache dependencies
+  and are potentially more efficient.
+
+
+### Configurations <a name="query-caching-configs"></a>
+
+Query caching has three global configurable options through [[yii\db\Connection]]:
+
+* [[yii\db\Connection::enableQueryCache|enableQueryCache]]: whether to turn on or off query caching.
+  It defaults to true. Note that to effectively turn on query caching, you also need to have a valid
+  cache, as specified by [[yii\db\Connection::queryCache|queryCache]].
+* [[yii\db\Connection::queryCacheDuration|queryCacheDuration]]: this represents the number of seconds
+  that a query result can remain valid in the cache. You can use 0 to indicate a query result should
+  remain in the cache forever. This property is the default value used when [[yii\db\Connection::cache()]]
+  is called without specifying a duration.
+* [[yii\db\Connection::queryCache|queryCache]]: this represents the ID of the cache application component.
+  It defaults to `'cache'`. Query caching is enabled only if there is a valid cache application component.
+
+
+### Usages <a name="query-caching-usages"></a>
+
+You can use [[yii\db\Connection::cache()]] if you have multiple SQL queries that need to take advantage of
+query caching. The usage is as follows,
+
+```php
+$duration = 60;     // cache query results for 60 seconds.
+$dependency = ...;  // optional dependency
+
+$result = $db->cache(function ($db) {
+
+    // ... perform SQL queries here ...
+
+    return $result;
+
+}, $duration, $dependency);
+```
+
+Any SQL queries in the anonymous function will be cached for the specified duration with the specified dependency.
+If the result of a query is found valid in the cache, the query will be skipped and the result will be served
+from the cache instead. If you do not specify the `$duration` parameter, the value of
+[[yii\db\Connection::queryCacheDuration|queryCacheDuration]] will be used instead.
+
+Sometimes within `cache()`, you may want to disable query caching for some particular queries. You can use
+[[yii\db\Connection::noCache()]] in this case.
+
+```php
+$result = $db->cache(function ($db) {
+
+    // SQL queries that use query caching
+
+    $db->noCache(function ($db) {
+
+        // SQL queries that do not use query caching
+
+    });
+
+    // ...
+
+    return $result;
+});
+```
+
+If you just want to use query caching for a single query, you can call [[yii\db\Command::cache()]] when building
+the command. For example,
+
+```php
+// use query caching and set query cache duration to be 60 seconds
+$customer = $db->createCommand('SELECT * FROM customer WHERE id=1')->cache(60)->queryOne();
+```
+
+You can also use [[yii\db\Command::noCache()]] to disable query caching for a single command. For example,
+
+```php
+$result = $db->cache(function ($db) {
+
+    // SQL queries that use query caching
+
+    // do not use query caching for this command
+    $customer = $db->createCommand('SELECT * FROM customer WHERE id=1')->noCache()->queryOne();
+
+    // ...
+
+    return $result;
+});
+```
+
+
+### Limitations <a name="query-caching-limitations"></a>
+
+Query caching does not work with query results that contain resource handlers. For example,
+when using the `BLOB` column type in some DBMS, the query result will return a resource
+handler for the column data.
+
+Some caching storage has size limitation. For example, memcache limits the maximum size
+of each entry to be 1MB. Therefore, if the size of a query result exceeds this limit,
+the caching will fail.
+
+Fragment Caching
+================
+
+Fragment caching refers to caching a fragment of a Web page. For example, if a page displays a summary of
+yearly sale in a table, you can store this table in cache to eliminate the time needed to generate this table
+for each request. Fragment caching is built on top of [data caching](caching-data.md).
+
+To use fragment caching, use the following construct in a [view](structure-views.md):
+
+```php
+if ($this->beginCache($id)) {
+
+    // ... generate content here ...
+
+    $this->endCache();
+}
+```
+
+That is, enclose content generation logic in a pair of [[yii\base\View::beginCache()|beginCache()]] and
+[[yii\base\View::endCache()|endCache()]] calls. If the content is found in the cache, [[yii\base\View::beginCache()|beginCache()]]
+will render the cached content and return false, thus skip the content generation logic.
+Otherwise, your content generation logic will be called, and when [[yii\base\View::endCache()|endCache()]]
+is called, the generated content will be captured and stored in the cache.
+
+Like [data caching](caching-data.md), a unique `$id` is needed to identify a content cache.
+
+
+## Caching Options <a name="caching-options"></a>
+
+You may specify additional options about fragment caching by passing the option array as the second
+parameter to the [[yii\base\View::beginCache()|beginCache()]] method. Behind the scene, this option array
+will be used to configure a [[yii\widgets\FragmentCache]] widget which implements the actual fragment caching
+functionality.
+
+### Duration <a name="duration"></a>
+
+Perhaps the most commonly used option of fragment caching is [[yii\widgets\FragmentCache::duration|duration]].
+It specifies for how many seconds the content can remain valid in a cache. The following code
+caches the content fragment for at most one hour:
+
+```php
+if ($this->beginCache($id, ['duration' => 3600])) {
+
+    // ... generate content here ...
+
+    $this->endCache();
+}
+```
+
+If the option is not set, it will take the default value 60, which means the cached content will expire in 60 seconds.
+
+
+### Dependencies <a name="dependencies"></a>
+
+Like [data caching](caching-data.md#cache-dependencies), content fragment being cached can also have dependencies.
+For example, the content of a post being displayed depends on whether or not the post is modified.
+
+To specify a dependency, set the [[yii\widgets\FragmentCache::dependency|dependency]] option, which can be
+either an [[yii\caching\Dependency]] object or a configuration array for creating a dependency object. The
+following code specifies that the fragment content depends on the change of the `updated_at` column value:
+
+```php
+$dependency = [
+    'class' => 'yii\caching\DbDependency',
+    'sql' => 'SELECT MAX(updated_at) FROM post',
+];
+
+if ($this->beginCache($id, ['dependency' => $dependency])) {
+
+    // ... generate content here ...
+
+    $this->endCache();
+}
+```
+
+
+### Variations <a name="variations"></a>
+
+Content being cached may be variated according to some parameters. For example, for a Web application
+supporting multiple languages, the same piece of view code may generate the content in different languages.
+Therefore, you may want to make the cached content variated according to the current application language.
+
+To specify cache variations, set the [[yii\widgets\FragmentCache::variations|variations]] option, which
+should be an array of scalar values, each representing a particular variation factor. For example,
+to make the cached content variated by the language, you may use the following code:
+
+```php
+if ($this->beginCache($id, ['variations' => [Yii::$app->language]])) {
+
+    // ... generate content here ...
+
+    $this->endCache();
+}
+```
+
+
+### Toggling Caching <a name="toggling-caching"></a>
+
+Sometimes you may want to enable fragment caching only when certain conditions are met. For example, for a page
+displaying a form, you only want to cache the form when it is initially requested (via GET request). Any
+subsequent display (via POST request) of the form should not be cached because the form may contain user input.
+To do so, you may set the [[yii\widgets\FragmentCache::enabled|enabled]] option, like the following:
+
+```php
+if ($this->beginCache($id, ['enabled' => Yii::$app->request->isGet])) {
+
+    // ... generate content here ...
+
+    $this->endCache();
+}
+```
+
+
+## Nested Caching <a name="nested-caching"></a>
+
+Fragment caching can be nested. That is, a cached fragment can be enclosed within another fragment which is also cached.
+For example, the comments are cached in an inner fragment cache, and they are cached together with the
+post content in an outer fragment cache. The following code shows how two fragment caches can be nested:
+
+```php
+if ($this->beginCache($id1)) {
+
+    // ...content generation logic...
+
+    if ($this->beginCache($id2, $options2)) {
+
+        // ...content generation logic...
+
+        $this->endCache();
+    }
+
+    // ...content generation logic...
+
+    $this->endCache();
+}
+```
+
+Different caching options can be set for the nested caches. For example, the inner caches and the outer caches
+can use different cache duration values. Even when the data cached in the outer cache is invalidated, the inner
+cache may still provide the valid inner fragment. However, it is not true vice versa. If the outer cache is
+evaluated to be valid, it will continue to provide the same cached copy even after the content in the
+inner cache has been invalidated. Therefore, you must be careful in setting the durations or the dependencies
+of the nested caches, otherwise the outdated inner fragments may be kept in the outer fragment.
+
+
+## Dynamic Content <a name="dynamic-content"></a>
+
+When using fragment caching, you may encounter the situation where a large fragment of content is relatively
+static except at one or a few places. For example, a page header may display the main menu bar together with
+the name of the current user. Another problem is that the content being cached may contain PHP code that
+must be executed for every request (e.g. the code for registering an asset bundle). Both problems can be solved
+by the so-called *dynamic content* feature.
+
+A dynamic content means a fragment of output that should not be cached even if it is enclosed within
+a fragment cache. To make the content dynamic all the time, it has to be generated by executing some PHP code
+for every request, even if the enclosing content is being served from cache.
+
+You may call [[yii\base\View::renderDynamic()]] within a cached fragment to insert dynamic content
+at the desired place, like the following,
+
+```php
+if ($this->beginCache($id1)) {
+
+    // ...content generation logic...
+
+    echo $this->renderDynamic('return Yii::$app->user->identity->name;');
+
+    // ...content generation logic...
+
+    $this->endCache();
+}
+```
+
+The [[yii\base\View::renderDynamic()|renderDynamic()]] method takes a piece of PHP code as its parameter.
+The return value of the PHP code is treated as the dynamic content. The same PHP code will be executed
+for every request, no matter the enclosing fragment is being served from cached or not.
+Page Caching
+============
+
+Page caching refers to caching the content of a whole page on the server side. Later when the same page
+is requested again, its content will be served from the cache instead of regenerating it from scratch.
+
+Page caching is supported by [[yii\filters\PageCache]], an [action filter](structure-filters.md).
+It can be used like the following in a controller class:
+
+```php
+public function behaviors()
+{
+    return [
+        [
+            'class' => 'yii\filters\PageCache',
+            'only' => ['index'],
+            'duration' => 60,
+            'variations' => [
+                \Yii::$app->language,
+            ],
+            'dependency' => [
+                'class' => 'yii\caching\DbDependency',
+                'sql' => 'SELECT COUNT(*) FROM post',
+            ],
+        ],
+    ];
+}
+```
+
+The above code states that page caching should be used only for the `index` action; the page content should
+be cached for at most 60 seconds and should be variated by the current application language;
+and the cached page should be invalidated if the total number of posts is changed.
+
+As you can see, page caching is very similar to [fragment caching](caching-fragment.md). They both support options such
+as `duration`, `dependencies`, `variations`, and `enabled`. Their main difference is that page caching is
+implemented as an [action filter](structure-filters.md) while fragment caching a [widget](structure-widgets.md).
+
+You can use [fragment caching](caching-fragment.md) as well as [dynamic content](caching-fragment.md#dynamic-content)
+together with page caching.
+
+HTTP Caching
+============
+
+Besides server-side caching that we have described in the previous sections, Web applications may
+also exploit client-side caching to save the time for generating and transmitting the same page content.
+
+To use client-side caching, you may configure [[yii\filters\HttpCache]] as a filter for controller
+actions whose rendering result may be cached on the client side. [[yii\filters\HttpCache|HttpCache]]
+only works for `GET` and `HEAD` requests. It can handle three kinds of cache-related HTTP headers for these requests:
+
+* [[yii\filters\HttpCache::lastModified|Last-Modified]]
+* [[yii\filters\HttpCache::etagSeed|Etag]]
+* [[yii\filters\HttpCache::cacheControlHeader|Cache-Control]]
+
+
+## `Last-Modified` Header <a name="last-modified"></a>
+
+The `Last-Modified` header uses a timestamp to indicate if the page has been modified since the client caches it.
+
+You may configure the [[yii\filters\HttpCache::lastModified]] property to enable sending
+the `Last-Modified` header. The property should be a PHP callable returning a UNIX timestamp about
+the page modification time. The signature of the PHP callable should be as follows,
+
+```php
+/**
+ * @param Action $action the action object that is being handled currently
+ * @param array $params the value of the "params" property
+ * @return integer a UNIX timestamp representing the page modification time
+ */
+function ($action, $params)
+```
+
+The following is an example of making use of the `Last-Modified` header:
+
+```php
+public function behaviors()
+{
+    return [
+        [
+            'class' => 'yii\filters\HttpCache',
+            'only' => ['index'],
+            'lastModified' => function ($action, $params) {
+                $q = new \yii\db\Query();
+                return $q->from('post')->max('updated_at');
+            },
+        ],
+    ];
+}
+```
+
+The above code states that HTTP caching should be enabled for the `index` action only. It should
+generate a `Last-Modified` HTTP header based on the last update time of posts. When a browser visits
+the `index` page for the first time, the page will be generated on the server and sent to the browser;
+If the browser visits the same page again and there is no post being modified during the period,
+the server will not re-generate the page, and the browser will use the cached version on the client side.
+As a result, server-side rendering and page content transmission are both skipped.
+
+
+## `ETag` Header <a name="etag"></a>
+
+The "Entity Tag" (or `ETag` for short) header use a hash to represent the content of a page. If the page
+is changed, the hash will be changed as well. By comparing the hash kept on the client side with the hash
+generated on the server side, the cache may determine whether the page has been changed and should be re-transmitted.
+
+You may configure the [[yii\filters\HttpCache::etagSeed]] property to enable sending the `ETag` header.
+The property should be a PHP callable returning a seed for generating the ETag hash. The signature of the PHP callable
+should be as follows,
+
+```php
+/**
+ * @param Action $action the action object that is being handled currently
+ * @param array $params the value of the "params" property
+ * @return string a string used as the seed for generating an ETag hash
+ */
+function ($action, $params)
+```
+
+The following is an example of making use of the `ETag` header:
+
+```php
+public function behaviors()
+{
+    return [
+        [
+            'class' => 'yii\filters\HttpCache',
+            'only' => ['view'],
+            'etagSeed' => function ($action, $params) {
+                $post = $this->findModel(\Yii::$app->request->get('id'));
+                return serialize([$post->title, $post->content]);
+            },
+        ],
+    ];
+}
+```
+
+The above code states that HTTP caching should be enabled for the `view` action only. It should
+generate an `ETag` HTTP header based on the title and content of the requested post. When a browser visits
+the `view` page for the first time, the page will be generated on the server and sent to the browser;
+If the browser visits the same page again and there is no change to the title and content of the post,
+the server will not re-generate the page, and the browser will use the cached version on the client side.
+As a result, server-side rendering and page content transmission are both skipped.
+
+ETags allow more complex and/or more precise caching strategies than `Last-Modified` headers.
+For instance, an ETag can be invalidated if the site has switched to another theme.
+
+Expensive ETag generation may defeat the purpose of using `HttpCache` and introduce unnecessary overhead,
+since they need to be re-evaluated on every request. Try to find a simple expression that invalidates
+the cache if the page content has been modified.
+
+> Note: In compliance to [RFC 7232](http://tools.ietf.org/html/rfc7232#section-2.4),
+  `HttpCache` will send out both `ETag` and `Last-Modified` headers if they are both configured.
+  And if the client sends both of the `If-None-Match` header and the `If-Modified-Since` header, only the former
+  will be respected.
+
+
+## `Cache-Control` Header <a name="cache-control"></a>
+
+The `Cache-Control` header specifies the general caching policy for pages. You may send it by configuring
+the [[yii\filters\HttpCache::cacheControlHeader]] property with the header value. By default, the following
+header will be sent:
+
+```
+Cache-Control: public, max-age=3600
+```
+
+## Session Cache Limiter <a name="session-cache-limiter"></a>
+
+When a page uses session, PHP will automatically send some cache-related HTTP headers as specified in
+the `session.cache_limiter` PHP INI setting. These headers may interfere or disable the caching
+that you want from `HttpCache`. To prevent this problem, by default `HttpCache` will disable sending
+these headers automatically. If you want to change this behavior, you should configure the
+[[yii\filters\HttpCache::sessionCacheLimiter]] property. The property can take a string value, including
+`public`, `private`, `private_no_expire`, and `nocache`. Please refer to the PHP manual about
+[session_cache_limiter()](http://www.php.net/manual/en/function.session-cache-limiter.php)
+for explanations about these values.
+
+
+## SEO Implications <a name="seo-implications"></a>
+
+Search engine bots tend to respect cache headers. Since some crawlers have a limit on how many pages
+per domain they process within a certain time span, introducing caching headers may help indexing your
+site as they reduce the number of pages that need to be processed.
+
+Quick Start
+===========
+
+Yii provides a whole set of tools to simplify the task of implementing RESTful Web Service APIs.
+In particular, Yii supports the following features about RESTful APIs:
+
+* Quick prototyping with support for common APIs for [Active Record](db-active-record.md);
+* Response format negotiation (supporting JSON and XML by default);
+* Customizable object serialization with support for selectable output fields;
+* Proper formatting of collection data and validation errors;
+* Support for [HATEOAS](http://en.wikipedia.org/wiki/HATEOAS);
+* Efficient routing with proper HTTP verb check;
+* Built-in support for the `OPTIONS` and `HEAD` verbs;
+* Authentication and authorization;
+* Data caching and HTTP caching;
+* Rate limiting;
+
+
+In the following, we use an example to illustrate how you can build a set of RESTful APIs with some minimal coding effort.
+
+Assume you want to expose the user data via RESTful APIs. The user data are stored in the `user` DB table,
+and you have already created the [[yii\db\ActiveRecord|ActiveRecord]] class `app\models\User` to access the user data.
+
+
+## Creating a Controller <a name="creating-controller"></a>
+
+First, create a controller class `app\controllers\UserController` as follows,
+
+```php
+namespace app\controllers;
+
+use yii\rest\ActiveController;
+
+class UserController extends ActiveController
+{
+    public $modelClass = 'app\models\User';
+}
+```
+
+The controller class extends from [[yii\rest\ActiveController]]. By specifying [[yii\rest\ActiveController::modelClass|modelClass]]
+as `app\models\User`, the controller knows what model can be used for fetching and manipulating data.
+
+
+## Configuring URL Rules <a name="configuring-url-rules"></a>
+
+Then, modify the configuration about the `urlManager` component in your application configuration:
+
+```php
+'urlManager' => [
+    'enablePrettyUrl' => true,
+    'enableStrictParsing' => true,
+    'showScriptName' => false,
+    'rules' => [
+        ['class' => 'yii\rest\UrlRule', 'controller' => 'user'],
+    ],
+]
+```
+
+The above configuration mainly adds a URL rule for the `user` controller so that the user data
+can be accessed and manipulated with pretty URLs and meaningful HTTP verbs.
+
+
+## Enabling JSON Input <a name="enabling-json-input"></a>
+
+To let the API accept input data in JSON format, configure the [[yii\web\Request::$parsers|parsers]] property of
+the `request` application component to use the [[yii\web\JsonParser]] for JSON input:
+
+```php
+'request' => [
+    'parsers' => [
+        'application/json' => 'yii\web\JsonParser',
+    ]
+]
+```
+
+> Info: The above configuration is optional. Without the above configuration, the API would only recognize 
+  `application/x-www-form-urlencoded` and `multipart/form-data` input formats.
+
+
+## Trying it Out <a name="trying-it-out"></a>
+
+With the above minimal amount of effort, you have already finished your task of creating the RESTful APIs
+for accessing the user data. The APIs you have created include:
+
+* `GET /users`: list all users page by page;
+* `HEAD /users`: show the overview information of user listing;
+* `POST /users`: create a new user;
+* `GET /users/123`: return the details of the user 123;
+* `HEAD /users/123`: show the overview information of user 123;
+* `PATCH /users/123` and `PUT /users/123`: update the user 123;
+* `DELETE /users/123`: delete the user 123;
+* `OPTIONS /users`: show the supported verbs regarding endpoint `/users`;
+* `OPTIONS /users/123`: show the supported verbs regarding endpoint `/users/123`.
+
+> Info: Yii will automatically pluralize controller names for use in endpoints.
+> You can configure this using the [[yii\rest\UrlRule::$pluralize]]-property.
+
+You may access your APIs with the `curl` command like the following,
+
+```
+$ curl -i -H "Accept:application/json" "http://localhost/users"
+
+HTTP/1.1 200 OK
+...
+X-Pagination-Total-Count: 1000
+X-Pagination-Page-Count: 50
+X-Pagination-Current-Page: 1
+X-Pagination-Per-Page: 20
+Link: <http://localhost/users?page=1>; rel=self, 
+      <http://localhost/users?page=2>; rel=next, 
+      <http://localhost/users?page=50>; rel=last
+Transfer-Encoding: chunked
+Content-Type: application/json; charset=UTF-8
+
+[
+    {
+        "id": 1,
+        ...
+    },
+    {
+        "id": 2,
+        ...
+    },
+    ...
+]
+```
+
+Try changing the acceptable content type to be `application/xml`, and you will see the result
+is returned in XML format:
+
+```
+$ curl -i -H "Accept:application/xml" "http://localhost/users"
+
+HTTP/1.1 200 OK
+...
+X-Pagination-Total-Count: 1000
+X-Pagination-Page-Count: 50
+X-Pagination-Current-Page: 1
+X-Pagination-Per-Page: 20
+Link: <http://localhost/users?page=1>; rel=self, 
+      <http://localhost/users?page=2>; rel=next, 
+      <http://localhost/users?page=50>; rel=last
+Transfer-Encoding: chunked
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<response>
+    <item>
+        <id>1</id>
+        ...
+    </item>
+    <item>
+        <id>2</id>
+        ...
+    </item>
+    ...
+</response>
+```
+
+The following command will create a new user by sending a POST request with the user data in JSON format:
+
+```
+$ curl -i -H "Accept:application/json" -H "Content-Type:application/json" -XPOST "http://localhost/users" -d '{"username": "example", "email": "user@example.com"}'
+
+HTTP/1.1 201 Created
+...
+Location: http://localhost/users/1
+Content-Length: 99
+Content-Type: application/json; charset=UTF-8
+
+{"id":1,"username":"example","email":"user@example.com","created_at":1414674789,"updated_at":1414674789}
+```
+
+> Tip: You may also access your APIs via Web browser by entering the URL `http://localhost/users`.
+  However, you may need some browser plugins to send specific request headers.
+
+As you can see, in the response headers, there are information about the total count, page count, etc.
+There are also links that allow you to navigate to other pages of data. For example, `http://localhost/users?page=2`
+would give you the next page of the user data.
+
+Using the `fields` and `expand` parameters, you may also specify which fields should be included in the result.
+For example, the URL `http://localhost/users?fields=id,email` will only return the `id` and `email` fields.
+
+
+> Info: You may have noticed that the result of `http://localhost/users` includes some sensitive fields,
+> such as `password_hash`, `auth_key`. You certainly do not want these to appear in your API result.
+> You can and should filter out these fields as described in the [Response Formatting](rest-response-formatting.md) section.
+
+
+## Summary <a name="summary"></a>
+
+Using the Yii RESTful API framework, you implement an API endpoint in terms of a controller action, and you use
+a controller to organize the actions that implement the endpoints for a single type of resource.
+
+Resources are represented as data models which extend from the [[yii\base\Model]] class.
+If you are working with databases (relational or NoSQL), it is recommended you use [[yii\db\ActiveRecord|ActiveRecord]]
+to represent resources.
+
+You may use [[yii\rest\UrlRule]] to simplify the routing to your API endpoints.
+
+While not required, it is recommended that you develop your RESTful APIs as a separate application, different from
+your Web front end and back end for easier maintenance.
+Resources
+=========
+
+RESTful APIs are all about accessing and manipulating *resources*. You may view resources as
+[models](structure-models.md) in the MVC paradigm.
+
+While there is no restriction in how to represent a resource, in Yii you usually would represent resources
+in terms of objects of [[yii\base\Model]] or its child classes (e.g. [[yii\db\ActiveRecord]]), for the
+following reasons:
+
+* [[yii\base\Model]] implements the [[yii\base\Arrayable]] interface, which allows you to
+  customize how you want to expose resource data through RESTful APIs.
+* [[yii\base\Model]] supports [input validation](input-validation.md), which is useful if your RESTful APIs
+  need to support data input.
+* [[yii\db\ActiveRecord]] provides powerful DB data access and manipulation support, which makes it
+  a perfect fit if your resource data is stored in databases.
+
+In this section, we will mainly describe how a resource class extending from [[yii\base\Model]] (or its child classes)
+can specify what data may be returned via RESTful APIs. If the resource class does not extend from [[yii\base\Model]],
+then all its public member variables will be returned.
+
+
+## Fields <a name="fields"></a>
+
+When including a resource in a RESTful API response, the resource needs to be serialized into a string.
+Yii breaks this process into two steps. First, the resource is converted into an array by [[yii\rest\Serializer]].
+Second, the array is serialized into a string in a requested format (e.g. JSON, XML) by
+[[yii\web\ResponseFormatterInterface|response formatters]]. The first step is what you should mainly focus when
+developing a resource class.
+
+By overriding [[yii\base\Model::fields()|fields()]] and/or [[yii\base\Model::extraFields()|extraFields()]],
+you may specify what data, called *fields*, in the resource can be put into its array representation.
+The difference between these two methods is that the former specifies the default set of fields which should
+be included in the array representation, while the latter specifies additional fields which may be included
+in the array if an end user requests for them via the `expand` query parameter. For example,
+
+```
+// returns all fields as declared in fields()
+http://localhost/users
+
+// only returns field id and email, provided they are declared in fields()
+http://localhost/users?fields=id,email
+
+// returns all fields in fields() and field profile if it is in extraFields()
+http://localhost/users?expand=profile
+
+// only returns field id, email and profile, provided they are in fields() and extraFields()
+http://localhost/users?fields=id,email&expand=profile
+```
+
+
+### Overriding `fields()` <a name="overriding-fields"></a>
+
+By default, [[yii\base\Model::fields()]] returns all model attributes as fields, while
+[[yii\db\ActiveRecord::fields()]] only returns the attributes which have been populated from DB.
+
+You can override `fields()` to add, remove, rename or redefine fields. The return value of `fields()`
+should be an array. The array keys are the field names, and the array values are the corresponding
+field definitions which can be either property/attribute names or anonymous functions returning the
+corresponding field values. In the special case when a field name is the same as its defining attribute
+name, you can omit the array key. For example,
+
+```php
+// explicitly list every field, best used when you want to make sure the changes
+// in your DB table or model attributes do not cause your field changes (to keep API backward compatibility).
+public function fields()
+{
+    return [
+        // field name is the same as the attribute name
+        'id',
+        // field name is "email", the corresponding attribute name is "email_address"
+        'email' => 'email_address',
+        // field name is "name", its value is defined by a PHP callback
+        'name' => function ($model) {
+            return $model->first_name . ' ' . $model->last_name;
+        },
+    ];
+}
+
+// filter out some fields, best used when you want to inherit the parent implementation
+// and blacklist some sensitive fields.
+public function fields()
+{
+    $fields = parent::fields();
+
+    // remove fields that contain sensitive information
+    unset($fields['auth_key'], $fields['password_hash'], $fields['password_reset_token']);
+
+    return $fields;
+}
+```
+
+> Warning: Because by default all attributes of a model will be included in the API result, you should
+> examine your data to make sure they do not contain sensitive information. If there is such information,
+> you should override `fields()` to filter them out. In the above example, we choose
+> to filter out `auth_key`, `password_hash` and `password_reset_token`.
+
+
+### Overriding `extraFields()` <a name="overriding-extra-fields"></a>
+
+By default, [[yii\base\Model::extraFields()]] returns nothing, while [[yii\db\ActiveRecord::extraFields()]]
+returns the names of the relations that have been populated from DB.
+
+The return data format of `extraFields()` is the same as that of `fields()`. Usually, `extraFields()`
+is mainly used to specify fields whose values are objects. For example, given the following field
+declaration,
+
+```php
+public function fields()
+{
+    return ['id', 'email'];
+}
+
+public function extraFields()
+{
+    return ['profile'];
+}
+```
+
+the request with `http://localhost/users?fields=id,email&expand=profile` may return the following JSON data:
+
+```php
+[
+    {
+        "id": 100,
+        "email": "100@example.com",
+        "profile": {
+            "id": 100,
+            "age": 30,
+        }
+    },
+    ...
+]
+```
+
+
+## Links <a name="links"></a>
+
+[HATEOAS](http://en.wikipedia.org/wiki/HATEOAS), an abbreviation for Hypermedia as the Engine of Application State,
+promotes that RESTful APIs should return information that allow clients to discover actions supported for the returned
+resources. The key of HATEOAS is to return a set of hyperlinks with relation information when resource data are served
+by the APIs.
+
+Your resource classes may support HATEOAS by implementing the [[yii\web\Linkable]] interface. The interface
+contains a single method [[yii\web\Linkable::getLinks()|getLinks()]] which should return a list of [[yii\web\Link|links]].
+Typically, you should return at least the `self` link representing the URL to the resource object itself. For example,
+
+```php
+use yii\db\ActiveRecord;
+use yii\web\Link;
+use yii\web\Linkable;
+use yii\helpers\Url;
+
+class User extends ActiveRecord implements Linkable
+{
+    public function getLinks()
+    {
+        return [
+            Link::REL_SELF => Url::to(['user/view', 'id' => $this->id], true),
+        ];
+    }
+}
+```
+
+When a `User` object is returned in a response, it will contain a `_links` element representing the links related
+to the user, for example,
+
+```
+{
+    "id": 100,
+    "email": "user@example.com",
+    // ...
+    "_links" => [
+        "self": "https://example.com/users/100"
+    ]
+}
+```
+
+
+## Collections <a name="collections"></a>
+
+Resource objects can be grouped into *collections*. Each collection contains a list of resource objects
+of the same type.
+
+While collections can be represented as arrays, it is usually more desirable to represent them
+as [data providers](output-data-providers.md). This is because data providers support sorting and pagination
+of resources, which is a commonly needed feature for RESTful APIs returning collections. For example,
+the following action returns a data provider about the post resources:
+
+```php
+namespace app\controllers;
+
+use yii\rest\Controller;
+use yii\data\ActiveDataProvider;
+use app\models\Post;
+
+class PostController extends Controller
+{
+    public function actionIndex()
+    {
+        return new ActiveDataProvider([
+            'query' => Post::find(),
+        ]);
+    }
+}
+```
+
+When a data provider is being sent in a RESTful API response, [[yii\rest\Serializer]] will take out the current
+page of resources and serialize them as an array of resource objects. Additionally, [[yii\rest\Serializer]]
+will also include the pagination information by the following HTTP headers:
+
+* `X-Pagination-Total-Count`: The total number of resources;
+* `X-Pagination-Page-Count`: The number of pages;
+* `X-Pagination-Current-Page`: The current page (1-based);
+* `X-Pagination-Per-Page`: The number of resources in each page;
+* `Link`: A set of navigational links allowing client to traverse the resources page by page.
+
+An example may be found in the [Quick Start](rest-quick-start.md#trying-it-out) section.
+Controllers
+===========
+
+After creating the resource classes and specifying how resource data should be formatted, the next thing
+to do is to create controller actions to expose the resources to end users through RESTful APIs.
+
+Yii provides two base controller classes to simplify your work of creating RESTful actions:
+[[yii\rest\Controller]] and [[yii\rest\ActiveController]]. The difference between these two controllers
+is that the latter provides a default set of actions that are specifically designed to deal with
+resources represented as [Active Record](db-active-record.md). So if you are using [Active Record](db-active-record.md)
+and are comfortable with the provided built-in actions, you may consider extending your controller classes
+from [[yii\rest\ActiveController]], which will allow you to create powerful RESTful APIs with minimal code.
+
+Both [[yii\rest\Controller]] and [[yii\rest\ActiveController]] provide the following features, some of which
+will be described in detail in the next few sections:
+
+* HTTP method validation;
+* [Content negotiation and Data formatting](rest-response-formatting.md);
+* [Authentication](rest-authentication.md);
+* [Rate limiting](rest-rate-limiting.md).
+
+[[yii\rest\ActiveController]] in addition provides the following features:
+
+* A set of commonly needed actions: `index`, `view`, `create`, `update`, `delete`, `options`;
+* User authorization in regarding to the requested action and resource.
+
+
+## Creating Controller Classes <a name="creating-controller"></a>
+
+When creating a new controller class, a convention in naming the controller class is to use
+the type name of the resource and use singular form. For example, to serve user information,
+the controller may be named as `UserController`.
+
+Creating a new action is similar to creating an action for a Web application. The only difference
+is that instead of rendering the result using a view by calling the `render()` method, for RESTful actions
+you directly return the data. The [[yii\rest\Controller::serializer|serializer]] and the
+[[yii\web\Response|response object]] will handle the conversion from the original data to the requested
+format. For example,
+
+```php
+public function actionView($id)
+{
+    return User::findOne($id);
+}
+```
+
+
+## Filters <a name="filters"></a>
+
+Most RESTful API features provided by [[yii\rest\Controller]] are implemented in terms of [filters](structure-filters.md).
+In particular, the following filters will be executed in the order they are listed:
+
+* [[yii\filters\ContentNegotiator|contentNegotiator]]: supports content negotiation, to be explained in
+  the [Response Formatting](rest-response-formatting.md) section;
+* [[yii\filters\VerbFilter|verbFilter]]: supports HTTP method validation;
+* [[yii\filters\AuthMethod|authenticator]]: supports user authentication, to be explained in
+  the [Authentication](rest-authentication.md) section;
+* [[yii\filters\RateLimiter|rateLimiter]]: supports rate limiting, to be explained in
+  the [Rate Limiting](rest-rate-limiting.md) section.
+
+These named filters are declared in the [[yii\rest\Controller::behaviors()|behaviors()]] method.
+You may override this method to configure individual filters, disable some of them, or add your own filters.
+For example, if you only want to use HTTP basic authentication, you may write the following code:
+
+```php
+use yii\filters\auth\HttpBasicAuth;
+
+public function behaviors()
+{
+    $behaviors = parent::behaviors();
+    $behaviors['authenticator'] = [
+        'class' => HttpBasicAuth::className(),
+    ];
+    return $behaviors;
+}
+```
+
+
+## Extending `ActiveController` <a name="extending-active-controller"></a>
+
+If your controller class extends from [[yii\rest\ActiveController]], you should set
+its [[yii\rest\ActiveController::modelClass||modelClass]] property to be the name of the resource class
+that you plan to serve through this controller. The class must extend from [[yii\db\ActiveRecord]].
+
+
+### Customizing Actions <a name="customizing-actions"></a>
+
+By default, [[yii\rest\ActiveController]] provides the following actions:
+
+* [[yii\rest\IndexAction|index]]: list resources page by page;
+* [[yii\rest\ViewAction|view]]: return the details of a specified resource;
+* [[yii\rest\CreateAction|create]]: create a new resource;
+* [[yii\rest\UpdateAction|update]]: update an existing resource;
+* [[yii\rest\DeleteAction|delete]]: delete the specified resource;
+* [[yii\rest\OptionsAction|options]]: return the supported HTTP methods.
+
+All these actions are declared through the [[yii\rest\ActiveController::actions()|actions()]] method.
+You may configure these actions or disable some of them by overriding the `actions()` method, like shown the following,
+
+```php
+public function actions()
+{
+    $actions = parent::actions();
+
+    // disable the "delete" and "create" actions
+    unset($actions['delete'], $actions['create']);
+
+    // customize the data provider preparation with the "prepareDataProvider()" method
+    $actions['index']['prepareDataProvider'] = [$this, 'prepareDataProvider'];
+
+    return $actions;
+}
+
+public function prepareDataProvider()
+{
+    // prepare and return a data provider for the "index" action
+}
+```
+
+Please refer to the class references for individual action classes to learn what configuration options are available.
+
+
+### Performing Access Check <a name="performing-access-check"></a>
+
+When exposing resources through RESTful APIs, you often need to check if the current user has the permission
+to access and manipulate the requested resource(s). With [[yii\rest\ActiveController]], this can be done
+by overriding the [[yii\rest\ActiveController::checkAccess()|checkAccess()]] method like the following,
+
+```php
+/**
+ * Checks the privilege of the current user.
+ *
+ * This method should be overridden to check whether the current user has the privilege
+ * to run the specified action against the specified data model.
+ * If the user does not have access, a [[ForbiddenHttpException]] should be thrown.
+ *
+ * @param string $action the ID of the action to be executed
+ * @param \yii\base\Model $model the model to be accessed. If null, it means no specific model is being accessed.
+ * @param array $params additional parameters
+ * @throws ForbiddenHttpException if the user does not have access
+ */
+public function checkAccess($action, $model = null, $params = [])
+{
+    // check if the user can access $action and $model
+    // throw ForbiddenHttpException if access should be denied
+}
+```
+
+The `checkAccess()` method will be called by the default actions of [[yii\rest\ActiveController]]. If you create
+new actions and also want to perform access check, you should call this method explicitly in the new actions.
+
+> Tip: You may implement `checkAccess()` by using the [Role-Based Access Control (RBAC) component](security-authorization.md).
+Routing
+=======
+
+With resource and controller classes ready, you can access the resources using the URL like
+`http://localhost/index.php?r=user/create`, similar to what you can do with normal Web applications.
+
+In practice, you usually want to enable pretty URLs and take advantage of HTTP verbs.
+For example, a request `POST /users` would mean accessing the `user/create` action.
+This can be done easily by configuring the `urlManager` application component in the application
+configuration like the following:
+
+```php
+'urlManager' => [
+    'enablePrettyUrl' => true,
+    'enableStrictParsing' => true,
+    'showScriptName' => false,
+    'rules' => [
+        ['class' => 'yii\rest\UrlRule', 'controller' => 'user'],
+    ],
+]
+```
+
+Compared to the URL management for Web applications, the main new thing above is the use of
+[[yii\rest\UrlRule]] for routing RESTful API requests. This special URL rule class will
+create a whole set of child URL rules to support routing and URL creation for the specified controller(s).
+For example, the above code is roughly equivalent to the following rules:
+
+```php
+[
+    'PUT,PATCH users/<id>' => 'user/update',
+    'DELETE users/<id>' => 'user/delete',
+    'GET,HEAD users/<id>' => 'user/view',
+    'POST users' => 'user/create',
+    'GET,HEAD users' => 'user/index',
+    'users/<id>' => 'user/options',
+    'users' => 'user/options',
+]
+```
+
+And the following API endpoints are supported by this rule:
+
+* `GET /users`: list all users page by page;
+* `HEAD /users`: show the overview information of user listing;
+* `POST /users`: create a new user;
+* `GET /users/123`: return the details of the user 123;
+* `HEAD /users/123`: show the overview information of user 123;
+* `PATCH /users/123` and `PUT /users/123`: update the user 123;
+* `DELETE /users/123`: delete the user 123;
+* `OPTIONS /users`: show the supported verbs regarding endpoint `/users`;
+* `OPTIONS /users/123`: show the supported verbs regarding endpoint `/users/123`.
+
+You may configure the `only` and `except` options to explicitly list which actions to support or which
+actions should be disabled, respectively. For example,
+
+```php
+[
+    'class' => 'yii\rest\UrlRule',
+    'controller' => 'user',
+    'except' => ['delete', 'create', 'update'],
+],
+```
+
+You may also configure `patterns` or `extraPatterns` to redefine existing patterns or add new patterns supported by this rule.
+For example, to support a new action `search` by the endpoint `GET /users/search`, configure the `extraPatterns` option as follows,
+
+```php
+[
+    'class' => 'yii\rest\UrlRule',
+    'controller' => 'user',
+    'extraPatterns' => [
+        'GET search' => 'search',
+    ],
+]
+```
+
+You may have noticed that the controller ID `user` appears in plural form as `users` in the endpoint URLs.
+This is because [[yii\rest\UrlRule]] automatically pluralizes controller IDs when creating child URL rules.
+You may disable this behavior by setting [[yii\rest\UrlRule::pluralize]] to be false. 
+
+> Info: The pluralization of controller IDs is done by [[yii\helpers\Inflector::pluralize()]]. The method respects
+  special pluralization rules. For example, the word `box` will be pluralized as `boxes` instead of `boxs`.
+
+In case when the automatic pluralization does not meet your requirement, you may also configure the 
+[[yii\rest\UrlRule::controller]] property to explicitly specify how to map a name used in endpoint URLs to 
+a controller ID. For example, the following code maps the name `u` to the controller ID `user`.  
+ 
+```php
+[
+    'class' => 'yii\rest\UrlRule',
+    'controller' => ['u' => 'user'],
+]
+```
+Response Formatting
+===================
+
+When handling a RESTful API request, an application usually takes the following steps that are related
+with response formatting:
+
+1. Determine various factors that may affect the response format, such as media type, language, version, etc.
+   This process is also known as [content negotiation](http://en.wikipedia.org/wiki/Content_negotiation).
+2. Convert resource objects into arrays, as described in the [Resources](rest-resources.md) section.
+   This is done by [[yii\rest\Serializer]].
+3. Convert arrays into a string in the format as determined by the content negotiation step. This is
+   done by [[yii\web\ResponseFormatterInterface|response formatters]] registered with
+   the [[yii\web\Response::formatters|response]] application component.
+
+
+## Content Negotiation <a name="content-negotiation"></a>
+
+Yii supports content negotiation via the [[yii\filters\ContentNegotiator]] filter. The RESTful API base
+controller class [[yii\rest\Controller]] is equipped with this filter under the name of `contentNegotiator`.
+The filter provides response format negotiation as well as language negotiation. For example, if a RESTful
+API request contains the following header,
+
+```
+Accept: application/json; q=1.0, */*; q=0.1
+```
+
+it will get a response in JSON format, like the following:
+
+```
+$ curl -i -H "Accept: application/json; q=1.0, */*; q=0.1" "http://localhost/users"
+
+HTTP/1.1 200 OK
+Date: Sun, 02 Mar 2014 05:31:43 GMT
+Server: Apache/2.2.26 (Unix) DAV/2 PHP/5.4.20 mod_ssl/2.2.26 OpenSSL/0.9.8y
+X-Powered-By: PHP/5.4.20
+X-Pagination-Total-Count: 1000
+X-Pagination-Page-Count: 50
+X-Pagination-Current-Page: 1
+X-Pagination-Per-Page: 20
+Link: <http://localhost/users?page=1>; rel=self,
+      <http://localhost/users?page=2>; rel=next,
+      <http://localhost/users?page=50>; rel=last
+Transfer-Encoding: chunked
+Content-Type: application/json; charset=UTF-8
+
+[
+    {
+        "id": 1,
+        ...
+    },
+    {
+        "id": 2,
+        ...
+    },
+    ...
+]
+```
+
+Behind the scene, before a RESTful API controller action is executed, the [[yii\filters\ContentNegotiator]]
+filter will check the `Accept` HTTP header in the request and set the [[yii\web\Response::format|response format]]
+to be `'json'`. After the action is executed and returns the resulting resource object or collection,
+[[yii\rest\Serializer]] will convert the result into an array. And finally, [[yii\web\JsonResponseFormatter]]
+will serialize the array into a JSON string and include it in the response body.
+
+By default, RESTful APIs support both JSON and XML formats. To support a new format, you should configure
+the [[yii\filters\ContentNegotiator::formats|formats]] property of the `contentNegotiator` filter like
+the following in your API controller classes:
+
+```php
+use yii\web\Response;
+
+public function behaviors()
+{
+    $behaviors = parent::behaviors();
+    $behaviors['contentNegotiator']['formats']['text/html'] = Response::FORMAT_HTML;
+    return $behaviors;
+}
+```
+
+The keys of the `formats` property are the supported MIME types, while the values are the corresponding
+response format names which must be supported in [[yii\web\Response::formatters]].
+
+
+## Data Serializing <a name="data-serializing"></a>
+
+As we have described above, [[yii\rest\Serializer]] is the central piece responsible for converting resource
+objects or collections into arrays. It recognizes objects implementing [[yii\base\ArrayableInterface]] as
+well as [[yii\data\DataProviderInterface]]. The former is mainly implemented by resource objects, while
+the latter resource collections.
+
+You may configure the serializer by setting the [[yii\rest\Controller::serializer]] property with a configuration array.
+For example, sometimes you may want to help simplify the client development work by including pagination information
+directly in the response body. To do so, configure the [[yii\rest\Serializer::collectionEnvelope]] property
+as follows:
+
+```php
+use yii\rest\ActiveController;
+
+class UserController extends ActiveController
+{
+    public $modelClass = 'app\models\User';
+    public $serializer = [
+        'class' => 'yii\rest\Serializer',
+        'collectionEnvelope' => 'items',
+    ];
+}
+```
+
+You may then get the following response for request `http://localhost/users`:
+
+```
+HTTP/1.1 200 OK
+Date: Sun, 02 Mar 2014 05:31:43 GMT
+Server: Apache/2.2.26 (Unix) DAV/2 PHP/5.4.20 mod_ssl/2.2.26 OpenSSL/0.9.8y
+X-Powered-By: PHP/5.4.20
+X-Pagination-Total-Count: 1000
+X-Pagination-Page-Count: 50
+X-Pagination-Current-Page: 1
+X-Pagination-Per-Page: 20
+Link: <http://localhost/users?page=1>; rel=self,
+      <http://localhost/users?page=2>; rel=next,
+      <http://localhost/users?page=50>; rel=last
+Transfer-Encoding: chunked
+Content-Type: application/json; charset=UTF-8
+
+{
+    "items": [
+        {
+            "id": 1,
+            ...
+        },
+        {
+            "id": 2,
+            ...
+        },
+        ...
+    ],
+    "_links": {
+        "self": "http://localhost/users?page=1",
+        "next": "http://localhost/users?page=2",
+        "last": "http://localhost/users?page=50"
+    },
+    "_meta": {
+        "totalCount": 1000,
+        "pageCount": 50,
+        "currentPage": 1,
+        "perPage": 20
+    }
+}
+```
+Authentication
+==============
+
+Unlike Web applications, RESTful APIs are usually stateless, which means sessions or cookies should not
+be used. Therefore, each request should come with some sort of authentication credentials because
+the user authentication status may not be maintained by sessions or cookies. A common practice is
+to send a secret access token with each request to authenticate the user. Since an access token
+can be used to uniquely identify and authenticate a user, **API requests should always be sent
+via HTTPS to prevent man-in-the-middle (MitM) attacks**.
+
+There are different ways to send an access token:
+
+* [HTTP Basic Auth](http://en.wikipedia.org/wiki/Basic_access_authentication): the access token
+  is sent as the username. This should only be used when an access token can be safely stored
+  on the API consumer side. For example, the API consumer is a program running on a server.
+* Query parameter: the access token is sent as a query parameter in the API URL, e.g.,
+  `https://example.com/users?access-token=xxxxxxxx`. Because most Web servers will keep query
+  parameters in server logs, this approach should be mainly used to serve `JSONP` requests which
+  cannot use HTTP headers to send access tokens.
+* [OAuth 2](http://oauth.net/2/): the access token is obtained by the consumer from an authorization
+  server and sent to the API server via [HTTP Bearer Tokens](http://tools.ietf.org/html/rfc6750),
+  according to the OAuth2 protocol.
+
+Yii supports all of the above authentication methods. You can also easily create new authentication methods.
+
+To enable authentication for your APIs, do the following steps:
+
+1. Configure the `user` application component:
+   - Set the [[yii\web\User::enableSession|enableSession]] property to be `false`.
+   - Set the [[yii\web\User::loginUrl|loginUrl]] property to be `null` to show a HTTP 403 error instead of redirecting to the login page. 
+2. Specify which authentication methods you plan to use by configuring the `authenticator` behavior
+   in your REST controller classes.
+3. Implement [[yii\web\IdentityInterface::findIdentityByAccessToken()]] in your [[yii\web\User::identityClass|user identity class]].
+
+Step 1 is not required but is recommended for RESTful APIs which should be stateless. When [[yii\web\User::enableSession|enableSession]]
+is false, the user authentication status will NOT be persisted across requests using sessions. Instead, authentication
+will be performed for every request, which is accomplished by Step 2 and 3.
+
+> Tip: You may configure [[yii\web\User::enableSession|enableSession]] of the `user` application component
+  in application configurations if you are developing RESTful APIs in terms of an application. If you develop
+  RESTful APIs as a module, you may put the following line in the module's `init()` method, like the following:
+> ```php
+public function init()
+{
+    parent::init();
+    \Yii::$app->user->enableSession = false;
+}
+```
+
+For example, to use HTTP Basic Auth, you may configure the `authenticator` behavior as follows,
+
+```php
+use yii\filters\auth\HttpBasicAuth;
+
+public function behaviors()
+{
+    $behaviors = parent::behaviors();
+    $behaviors['authenticator'] = [
+        'class' => HttpBasicAuth::className(),
+    ];
+    return $behaviors;
+}
+```
+
+If you want to support all three authentication methods explained above, you can use `CompositeAuth` like the following,
+
+```php
+use yii\filters\auth\CompositeAuth;
+use yii\filters\auth\HttpBasicAuth;
+use yii\filters\auth\HttpBearerAuth;
+use yii\filters\auth\QueryParamAuth;
+
+public function behaviors()
+{
+    $behaviors = parent::behaviors();
+    $behaviors['authenticator'] = [
+        'class' => CompositeAuth::className(),
+        'authMethods' => [
+            HttpBasicAuth::className(),
+            HttpBearerAuth::className(),
+            QueryParamAuth::className(),
+        ],
+    ];
+    return $behaviors;
+}
+```
+
+Each element in `authMethods` should be an auth method class name or a configuration array.
+
+
+Implementation of `findIdentityByAccessToken()` is application specific. For example, in simple scenarios
+when each user can only have one access token, you may store the access token in an `access_token` column
+in the user table. The method can then be readily implemented in the `User` class as follows,
+
+```php
+use yii\db\ActiveRecord;
+use yii\web\IdentityInterface;
+
+class User extends ActiveRecord implements IdentityInterface
+{
+    public static function findIdentityByAccessToken($token, $type = null)
+    {
+        return static::findOne(['access_token' => $token]);
+    }
+}
+```
+
+After authentication is enabled as described above, for every API request, the requested controller
+will try to authenticate the user in its `beforeAction()` step.
+
+If authentication succeeds, the controller will perform other checks (such as rate limiting, authorization)
+and then run the action. The authenticated user identity information can be retrieved via `Yii::$app->user->identity`.
+
+If authentication fails, a response with HTTP status 401 will be sent back together with other appropriate headers
+(such as a `WWW-Authenticate` header for HTTP Basic Auth).
+
+
+## Authorization <a name="authorization"></a>
+
+After a user is authenticated, you probably want to check if he or she has the permission to perform the requested
+action for the requested resource. This process is called *authorization* which is covered in detail in
+the [Authorization section](security-authorization.md).
+
+If your controllers extend from [[yii\rest\ActiveController]], you may override
+the [[yii\rest\Controller::checkAccess()|checkAccess()]] method to perform authorization check. The method
+will be called by the built-in actions provided by [[yii\rest\ActiveController]].
+Rate Limiting
+=============
+
+To prevent abuse, you should consider adding *rate limiting* to your APIs. For example, you may want to limit the API usage
+of each user to be at most 100 API calls within a period of 10 minutes. If too many requests are received from a user
+within the stated period of the time, a response with status code 429 (meaning "Too Many Requests") should be returned.
+
+To enable rate limiting, the [[yii\web\User::identityClass|user identity class]] should implement [[yii\filters\RateLimitInterface]].
+This interface requires implementation of three methods:
+
+* `getRateLimit()`: returns the maximum number of allowed requests and the time period (e.g., `[100, 600]` means there can be at most 100 API calls within 600 seconds).
+* `loadAllowance()`: returns the number of remaining requests allowed and the corresponding UNIX timestamp
+  when the rate limit was last checked.
+* `saveAllowance()`: saves both the number of remaining requests allowed and the current UNIX timestamp.
+
+You may want to use two columns in the user table to record the allowance and timestamp information. With those defined, then `loadAllowance()` and `saveAllowance()` can be implemented to read and save the values
+of the two columns corresponding to the current authenticated user. To improve performance, you may also
+consider storing these pieces of information in a cache or NoSQL storage.
+
+Once the identity class implements the required interface, Yii will automatically use [[yii\filters\RateLimiter]]
+configured as an action filter for [[yii\rest\Controller]] to perform rate limiting check. The rate limiter
+will throw a [[yii\web\TooManyRequestsHttpException]] when the rate limit is exceeded. 
+
+You may configure the rate limiter
+as follows in your REST controller classes:
+
+```php
+public function behaviors()
+{
+    $behaviors = parent::behaviors();
+    $behaviors['rateLimiter']['enableRateLimitHeaders'] = false;
+    return $behaviors;
+}
+```
+
+When rate limiting is enabled, by default every response will be sent with the following HTTP headers containing
+the current rate limiting information:
+
+* `X-Rate-Limit-Limit`, the maximum number of requests allowed with a time period
+* `X-Rate-Limit-Remaining`, the number of remaining requests in the current time period
+* `X-Rate-Limit-Reset`, the number of seconds to wait in order to get the maximum number of allowed requests
+
+You may disable these headers by configuring [[yii\filters\RateLimiter::enableRateLimitHeaders]] to be false,
+as shown in the above code example.
+Versioning
+==========
+
+A good API is *versioned*: changes and new features are implemented in new versions of the API instead of continually altering just one version. Unlike Web applications, with which you have full control of both the client-side and server-side
+code, APIs are meant to be used by clients beyond your control. For this reason, backward
+compatibility (BC) of the APIs should be maintained whenever possible. If a change that may break BC is necessary, you should introduce it in new version of the API, and bump up the version number. Existing clients can continue to use the old, working version of the API; and new or upgraded clients can get the new functionality in the new API version. 
+
+> Tip: Refer to [Semantic Versioning](http://semver.org/)
+for more information on designing API version numbers.
+
+One common way to implement API versioning is to embed the version number in the API URLs.
+For example, `http://example.com/v1/users` stands for the `/users` endpoint of API version 1. 
+
+Another method of API versioning,
+which has gained momentum recently, is to put the version number in the HTTP request headers. This is typically done through the `Accept` header:
+
+```
+// via a parameter
+Accept: application/json; version=v1
+// via a vendor content type
+Accept: application/vnd.company.myapp-v1+json
+```
+
+Both methods have their pros and cons, and there are a lot of debates about each approach. Below you'll see a practical strategy
+for API versioning that is a mix of these two methods:
+
+* Put each major version of API implementation in a separate module whose ID is the major version number (e.g. `v1`, `v2`).
+  Naturally, the API URLs will contain major version numbers.
+* Within each major version (and thus within the corresponding module), use the `Accept` HTTP request header
+  to determine the minor version number and write conditional code to respond to the minor versions accordingly.
+
+For each module serving a major version, the module should include the resource and controller classes
+serving that specific version. To better separate code responsibility, you may keep a common set of
+base resource and controller classes, and subclass them in each individual version module. Within the subclasses,
+implement the concrete code such as `Model::fields()`.
+
+Your code may be organized like the following:
+
+```
+api/
+    common/
+        controllers/
+            UserController.php
+            PostController.php
+        models/
+            User.php
+            Post.php
+    modules/
+        v1/
+            controllers/
+                UserController.php
+                PostController.php
+            models/
+                User.php
+                Post.php
+            Module.php
+        v2/
+            controllers/
+                UserController.php
+                PostController.php
+            models/
+                User.php
+                Post.php
+            Module.php
+```
+
+Your application configuration would look like:
+
+```php
+return [
+    'modules' => [
+        'v1' => [
+            'class' => 'app\modules\v1\Module',
+        ],
+        'v2' => [
+            'class' => 'app\modules\v2\Module',
+        ],
+    ],
+    'components' => [
+        'urlManager' => [
+            'enablePrettyUrl' => true,
+            'enableStrictParsing' => true,
+            'showScriptName' => false,
+            'rules' => [
+                ['class' => 'yii\rest\UrlRule', 'controller' => ['v1/user', 'v1/post']],
+                ['class' => 'yii\rest\UrlRule', 'controller' => ['v2/user', 'v2/post']],
+            ],
+        ],
+    ],
+];
+```
+
+As a result of the above code, `http://example.com/v1/users` will return the list of users in version 1, while
+`http://example.com/v2/users` will return version 2 users.
+
+Thanks to modules, the code for different major versions can be well isolated. But modules make it still possible
+to reuse code across the modules via common base classes and other shared resources.
+
+To deal with minor version numbers, you may take advantage of the content negotiation
+feature provided by the [[yii\filters\ContentNegotiator|contentNegotiator]] behavior. The `contentNegotiator`
+behavior will set the [[yii\web\Response::acceptParams]] property when it determines which
+content type to support.
+
+For example, if a request is sent with the HTTP header `Accept: application/json; version=v1`,
+after content negotiation, [[yii\web\Response::acceptParams]] will contain the value `['version' => 'v1']`.
+
+Based on the version information in `acceptParams`, you may write conditional code in places
+such as actions, resource classes, serializers, etc. to provide the appropriate functionality.
+
+Since minor versions by definition require maintaining backward compatibility, hopefully there would not be many
+version checks in your code. Otherwise, chances are that you may need to create a new major version.
+Error Handling
+==============
+
+When handling a RESTful API request, if there is an error in the user request or if something unexpected
+happens on the server, you may simply throw an exception to notify the user that something went wrong.
+If you can identify the cause of the error (e.g., the requested resource does not exist), you should
+consider throwing an exception along with a proper HTTP status code (e.g., [[yii\web\NotFoundHttpException]]
+represents a 404 status code). Yii will send the response along with the corresponding HTTP status
+code and text. Yii will also include the serialized representation of the
+exception in the response body. For example:
+
+```
+HTTP/1.1 404 Not Found
+Date: Sun, 02 Mar 2014 05:31:43 GMT
+Server: Apache/2.2.26 (Unix) DAV/2 PHP/5.4.20 mod_ssl/2.2.26 OpenSSL/0.9.8y
+Transfer-Encoding: chunked
+Content-Type: application/json; charset=UTF-8
+
+{
+    "name": "Not Found Exception",
+    "message": "The requested resource was not found.",
+    "code": 0,
+    "status": 404
+}
+```
+
+The following list summarizes the HTTP status code that are used by the Yii REST framework:
+
+* `200`: OK. Everything worked as expected.
+* `201`: A resource was successfully created in response to a `POST` request. The `Location` header
+   contains the URL pointing to the newly created resource.
+* `204`: The request was handled successfully and the response contains no body content (like a `DELETE` request).
+* `304`: The resource was not modified. You can use the cached version.
+* `400`: Bad request. This could be caused by various actions by the user, such as providing invalid JSON
+   data in the request body, providing invalid action parameters, etc.
+* `401`: Authentication failed.
+* `403`: The authenticated user is not allowed to access the specified API endpoint.
+* `404`: The requested resource does not exist.
+* `405`: Method not allowed. Please check the `Allow` header for the allowed HTTP methods.
+* `415`: Unsupported media type. The requested content type or version number is invalid.
+* `422`: Data validation failed (in response to a `POST` request, for example). Please check the response body for detailed error messages.
+* `429`: Too many requests. The request was rejected due to rate limiting.
+* `500`: Internal server error. This could be caused by internal program errors.
+
+
+## Customizing Error Response <a name="customizing-error-response"></a>
+
+Sometimes you may want to customize the default error response format. For example, instead of relying on
+using different HTTP statuses to indicate different errors, you would like to always use 200 as HTTP status
+and enclose the actual HTTP status code as part of the JSON structure in the response, like shown in the following,
+
+```
+HTTP/1.1 200 OK
+Date: Sun, 02 Mar 2014 05:31:43 GMT
+Server: Apache/2.2.26 (Unix) DAV/2 PHP/5.4.20 mod_ssl/2.2.26 OpenSSL/0.9.8y
+Transfer-Encoding: chunked
+Content-Type: application/json; charset=UTF-8
+
+{
+    "success": false,
+    "data": {
+        "name": "Not Found Exception",
+        "message": "The requested resource was not found.",
+        "code": 0,
+        "status": 404
+    }
+}
+```
+
+To achieve this goal, you can respond to the `beforeSend` event of the `response` component in the application configuration:
+
+```php
+return [
+    // ...
+    'components' => [
+        'response' => [
+            'class' => 'yii\web\Response',
+            'on beforeSend' => function ($event) {
+                $response = $event->sender;
+                if ($response->data !== null && !empty(Yii::$app->request->get('suppress_response_code'))) {
+                    $response->data = [
+                        'success' => $response->isSuccessful,
+                        'data' => $response->data,
+                    ];
+                    $response->statusCode = 200;
+                }
+            },
+        ],
+    ],
+];
+```
+
+The above code will reformat the response (for both successful and failed responses) as explained when
+`suppress_response_code` is passed as a `GET` parameter.
+Debug toolbar and debugger
+==========================
+
+> Note: This section is under development.
+
+Yii2 includes a handy toolbar, and built-in debugger, for faster development and debugging of your applications. The toolbar displays information
+about the currently opened page, while the debugger can be used to analyze data you've previously collected (i.e., to confirm the values of variables).
+
+Out of the box these tools allow you to:
+
+- Quickly get the framework version, PHP version, response status, current controller and action, performance info and
+  more via toolbar
+- Browse the application and PHP configuration
+- View the request data, request and response headers, session data, and environment variables
+- See, search, and filter the logs
+- View any profiling results
+- View the database queries executed by the page
+- View the emails sent by the application
+
+All of this information will be available per request, allowing you to revisit the information for past requests as well.
+
+
+Installing and configuring
+--------------------------
+
+To enable these features, add these lines to your configuration file to enable the debug module:
+
+```php
+'bootstrap' => ['debug'],
+'modules' => [
+    'debug' => 'yii\debug\Module',
+]
+```
+
+By default, the debug module only works when browsing the website from localhost. If you want to use it on a remote (staging)
+server, add the parameter `allowedIPs` to the configuration to whitelist your IP:
+
+```php
+'bootstrap' => ['debug'],
+'modules' => [
+    'debug' => [
+        'class' => 'yii\debug\Module',
+        'allowedIPs' => ['1.2.3.4', '127.0.0.1', '::1']
+    ]
+]
+```
+
+If you are using `enableStrictParsing` URL manager option, add the following to your `rules`:
+
+```php
+'urlManager' => [
+    'enableStrictParsing' => true,
+    'rules' => [
+        // ...
+        'debug/<controller>/<action>' => 'debug/<controller>/<action>',
+    ],
+],
+```
+
+> Note: the debugger stores information about each request in the `@runtime/debug` directory. If you have problems using
+> The debugger such as weird error messages when using it or the toolbar not showing up or not showing any requests, check
+> whether the web server has enough permissions to access this directory and the files located inside.
+
+
+### Extra configuration for logging and profiling
+
+Logging and profiling are simple but powerful tools that may help you to understand the execution flow of both the
+framework and the application. These tools are useful for development and production environments alike.
+
+While in a production environment, you should log only significantly important  messages manually, as described in
+[logging guide section](logging.md). It hurts performance too much to continue to log all messages in production.
+
+In a development environment, the more logging the better, and it's especially useful to record the execution trace.
+
+In order to see the trace messages that will help you to understand what happens under the hood of the framework, you need to set the
+trace level in the configuration file:
+
+```php
+return [
+    // ...
+    'components' => [
+        'log' => [
+            'traceLevel' => YII_DEBUG ? 3 : 0, // <-- here
+```
+
+By default, the trace level is automatically set to `3` if Yii is running in debug mode, as determined by the presence of the following line in your `index.php` file:
+
+```php
+defined('YII_DEBUG') or define('YII_DEBUG', true);
+```
+
+> Note: Make sure to disable debug mode in production environments since it may have a significant and adverse performance effect. Further, the debug mode may expose sensitive information to end users.
+
+
+Creating your own panels
+------------------------
+
+Both the toolbar and debugger are highly configurable and customizable. To do so, you can create your own panels that collect
+and display the specific data you want. Below we'll describe the process of creating a simple custom panel that:
+
+- Collects the views rendered during a request
+- Shows the number of views rendered in the toolbar
+- Allows you to check the view names in the debugger
+
+The assumption is that you're using the basic application template.
+
+First we need to implement the `Panel` class in `panels/ViewsPanel.php`:
+
+```php
+<?php
+namespace app\panels;
+
+use yii\base\Event;
+use yii\base\View;
+use yii\base\ViewEvent;
+use yii\debug\Panel;
+
+
+class ViewsPanel extends Panel
+{
+    private $_viewFiles = [];
+
+    public function init()
+    {
+        parent::init();
+        Event::on(View::className(), View::EVENT_BEFORE_RENDER, function (ViewEvent $event) {
+            $this->_viewFiles[] = $event->sender->getViewFile();
+        });
+    }
+
+
+    /**
+     * @inheritdoc
+     */
+    public function getName()
+    {
+        return 'Views';
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function getSummary()
+    {
+        $url = $this->getUrl();
+        $count = count($this->data);
+        return "<div class=\"yii-debug-toolbar-block\"><a href=\"$url\">Views <span class=\"label\">$count</span></a></div>";
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function getDetail()
+    {
+        return '<ol><li>' . implode('<li>', $this->data) . '</ol>';
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function save()
+    {
+        return $this->_viewFiles;
+    }
+}
+```
+
+The workflow for the code above is:
+
+1. `init` is executed before any controller action is run. This method is the best place to attach handlers that will collect data during the controller action's execution.
+2. `save` is called after controller action is executed. The data returned by this method will be stored in a data file. If nothing is returned by this method, the panel
+   won't be rendered.
+3. The data from the data file is loaded into `$this->data`. For the toolbar, this will always represent the latest data, For the debugger, this property may be set to be read from any previous data file as well.
+4. The toolbar takes its contents from `getSummary`. There, we're showing the number of view files rendered. The debugger uses
+   `getDetail` for the same purpose.
+
+Now it's time to tell the debugger to use the new panel. In `config/web.php`, the debug configuration is modified to:
+
+```php
+if (YII_ENV_DEV) {
+    // configuration adjustments for 'dev' environment
+    $config['bootstrap'][] = 'debug';
+    $config['modules']['debug'] = [
+        'class' => 'yii\debug\Module',
+        'panels' => [
+            'views' => ['class' => 'app\panels\ViewsPanel'],
+        ],
+    ];
+
+// ...
+```
+
+That's it. Now we have another useful panel without writing much code.
+The Gii code generation tool
+============================
+
+> Note: This section is under development.
+
+Yii includes a handy tool, named Gii, that provides rapid prototyping by generating commonly used code snippets
+as well as complete CRUD controllers.
+
+Gii provides a Web-based interface for you to interactively generate the code you want. It also provides a
+command line interface for people who prefer to work with their console windows most of the time.
+
+
+Installing and configuring
+--------------------------
+
+Gii is an official Yii extension. The preferred way to install this extension is through
+[composer](http://getcomposer.org/download/).
+
+You can either run this command:
+
+```
+composer require "yiisoft/yii2-gii:*"
+```
+
+Or you can add this code to the require section of your `composer.json` file:
+
+```
+"yiisoft/yii2-gii": "*"
+```
+
+Once the Gii extension has been installed, you enable it by adding these lines to your application configuration file:
+
+```php
+return [
+    'bootstrap' => ['gii'],
+    'modules' => [
+        'gii' => 'yii\gii\Module',
+        // ...
+    ],
+    // ...
+];
+```
+
+You can then access Gii through the following URL:
+
+```
+http://localhost/path/to/index.php?r=gii
+```
+
+If you have enabled pretty URLs, you may use the following URL:
+
+```
+http://localhost/path/to/index.php/gii
+```
+
+> Note: if you are accessing gii from an IP address other than localhost, access will be denied by default.
+> To circumvent that default, add the allowed IP addresses to the configuration:
+>
+```php
+'gii' => [
+    'class' => 'yii\gii\Module',
+    'allowedIPs' => ['127.0.0.1', '::1', '192.168.0.*', '192.168.178.20'] // adjust this to your needs
+],
+```
+
+If you have configured Gii similarly in your console application configuration, you may also access Gii through
+command window like the following:
+
+```
+# change path to your application's base path
+cd path/to/AppBasePath
+
+# show help information about Gii
+yii help gii
+
+# show help information about the model generator in Gii
+yii help gii/model
+
+# generate City model from city table
+yii gii/model --tableName=city --modelClass=City
+```
+
+
+### Basic application
+
+In basic application template configuration structure is a bit different so Gii should be configured in
+`config/web.php`:
+
+```php
+// ...
+if (YII_ENV_DEV) {
+    // configuration adjustments for 'dev' environment
+    $config['bootstrap'][] = 'debug';
+    $config['modules']['debug'] = 'yii\debug\Module';
+
+    $config['bootstrap'][] = 'gii';
+    $config['modules']['gii'] = 'yii\gii\Module'; // <--- here
+}
+```
+
+So in order to adjust IP address you need to do it like the following:
+
+```php
+if (YII_ENV_DEV) {
+    // configuration adjustments for 'dev' environment
+    $config['bootstrap'][] = 'debug';
+    $config['modules']['debug'] = 'yii\debug\Module';
+
+    $config['bootstrap'][] = 'gii';
+    $config['modules']['gii'] = [
+        'class' => 'yii\gii\Module',
+        'allowedIPs' => ['127.0.0.1', '::1', '192.168.0.*', '192.168.178.20'],
+    ];
+}
+```
+
+How to use it
+-------------
+
+When you open Gii you first see the entry page that lets you choose a generator.
+
+![Gii entry page](images/gii-entry.png)
+
+By default there are the following generators available:
+
+- **Model Generator** - This generator generates an ActiveRecord class for the specified database table.
+- **CRUD Generator** - This generator generates a controller and views that implement CRUD (Create, Read, Update, Delete)
+  operations for the specified data model.
+- **Controller Generator** - This generator helps you to quickly generate a new controller class, one or several
+  controller actions and their corresponding views.
+- **Form Generator** - This generator generates a view script file that displays a form to collect input for the
+  specified model class.
+- **Module Generator** - This generator helps you to generate the skeleton code needed by a Yii module.
+- **Extension Generator** - This generator helps you to generate the files needed by a Yii extension.
+
+After choosing a generator by clicking on the "Start" button you will see a form that allows you to configure the
+parameters of the generator. Fill out the form according to your needs and press the "Preview" button to get a
+preview of the code that Gii is about to generate. Depending on the generator you chose and whether the files
+already existed or not, you will get an output similar to what you see in the following picture:
+
+![Gii preview](images/gii-preview.png)
+
+Clicking on the file name you can view a preview of the code that will be generated for that file.
+When the file already exists, Gii also provides a diff view that shows what is different between the code that exists
+and the one that will be generated. In this case you can also choose which files should be overridden and which not.
+
+> Tip: When using the Model Generator to update models after database change, you can copy the code from Gii preview
+  and merge the changes with your own code. You can use IDE features like PHPStorms
+  [compare with clipboard](http://www.jetbrains.com/phpstorm/webhelp/comparing-files.html), [Aptana Studio](http://www.aptana.com/products/studio3/download) or [Eclipse](http://www.eclipse.org/pdt/) based editor also allows [compare with clipboard](http://andrei.gmxhome.de/anyedit/examples.html) by using [AnyEdit tools plugin](http://andrei.gmxhome.de/anyedit/) for this, which allows you to merge in relevant changes and leave out others that may revert your own code.
+  
+
+After you have reviewed the code and selected the files to be generated you can click the "Generate" button to create
+the files. If all went fine you are done. When you see errors that Gii is not able to generate the files you have to
+adjust directory permissions so that your webserver is able to write to the directories and create the files.
+
+> Note: The code generated by Gii is only a template that has to be adjusted to your needs. It is there
+  to help you create new things quickly but it is not something that creates ready to use code.
+  We often see people using the models generated by Gii without change and just extend them to adjust
+  some parts of it. This is not how it is meant to be used. Code generated by Gii may be incomplete or incorrect
+  and has to be changed to fit your needs before you can use it.
+
+
+Creating your own templates
+---------------------------
+
+Every generator has a form field `Code Template` that lets you choose a template to use for code generation.
+By default Gii only provides one template `default` but you can create your own templates that are adjusted to your needs.
+
+If you open the folder `@app\vendor\yiisoft\yii2-gii\generators`, you'll see six folders of generators.
+
+```
++ controller
+- crud
+    + default
++ extension
++ form
++ model
++ module
+```
+
+These names are the generator names. If you open any of these folders, you can see the folder `default`, which is the name of the template.
+
+Copy the folder `@app\vendor\yiisoft\yii2-gii\generators\crud\default` to another location, for example `@app\myTemplates\crud\`.
+Now open this folder and modify any template to fit your desires, for example, add `errorSummary` in `views\_form.php`:
+
+```php
+<?php
+//...
+<div class="<?= Inflector::camel2id(StringHelper::basename($generator->modelClass)) ?>-form">
+
+    <?= "<?php " ?>$form = ActiveForm::begin(); ?>
+    <?= "<?=" ?> $form->errorSummary($model) ?> <!-- ADDED HERE -->
+    <?php foreach ($safeAttributes as $attribute) {
+        echo "    <?= " . $generator->generateActiveField($attribute) . " ?>\n\n";
+    } ?>
+//...
+```
+
+Now you need to tell Gii about our template. The setting is made in the config file:
+
+```php
+// config/web.php for basic app
+// ...
+if (YII_ENV_DEV) {    
+    $config['modules']['gii'] = [
+        'class' => 'yii\gii\Module',      
+        'allowedIPs' => ['127.0.0.1', '::1', '192.168.0.*', '192.168.178.20'],  
+        'generators' => [ //here
+            'crud' => [ // generator name
+                'class' => 'yii\gii\generators\crud\Generator', // generator class
+                'templates' => [ //setting for out templates
+                    'myCrud' => '@app/myTemplates/crud/default', // template name => path to template
+                ]
+            ]
+        ],
+    ];
+}
+```
+Open the CRUD generator and you will see that in the field `Code Template` of form appeared own template .
+
+Creating your own generators
+----------------------------
+
+Open the folder of any generator and you will see two files `form.php` and `Generator.php`.
+One is the form, the second is the generator class. For create your own generator, you need to create or
+override these classes in any folder. Again as in the previous paragraph customize configuration:
+
+```php
+//config/web.php for basic app
+//..
+if (YII_ENV_DEV) {    
+    $config['modules']['gii'] = [
+        'class' => 'yii\gii\Module',      
+        'allowedIPs' => ['127.0.0.1', '::1', '192.168.0.*', '192.168.178.20'],  
+         'generators' => [
+            'myCrud' => [
+                'class' => 'app\myTemplates\crud\Generator',
+                'templates' => [
+                    'my' => '@app/myTemplates/crud/default',
+                ]
+            ]
+        ],
+    ];
+}
+```
+
+```php
+// @app/myTemplates/crud/Generator.php
+<?php
+namespace app\myTemplates\crud;
+
+class Generator extends \yii\gii\Generator
+{
+    public function getName()
+    {
+        return 'MY CRUD Generator';
+    }
+
+    public function getDescription()
+    {
+        return 'My crud generator. The same as a native, but he is mine...';
+    }
+    
+    // ...
+}
+```
+
+Open Gii Module and you will see a new generator appears in it.
+
+Generating Api Documentation
+============================
+
+> Note: This section is under development.
+>
+> It has no content yet.
+Testing
+=======
+
+Testing is an important part of software development. Whether we are aware of it or not, we conduct testing continuously.
+For example, when we write a class in PHP, we may debug it step by step or simply use echo or die statements to verify
+the implementation works according to our initial plan. In the case of a web application, we're entering some test data
+in forms to ensure the page interacts with us as expected. The testing process could be automated so that each time when we need to verify something, we just need to call up the code that does it for us. The code that verifies the result matches
+what we've planned is called test and the process of its creation and further execution is known as automated testing,
+which is the main topic of these testing chapters.
+
+
+Developing with tests
+------------------
+
+Test-Driven Development (TDD) and Behavior-Driven Development (BDD) are approaches of developing
+software by describing behavior of a piece of code or the whole feature as a set of scenarios or tests before
+writing actual code and only then creating the implementation that allows these tests to pass verifying that intended
+behavior is achieved.
+
+The process of developing a feature is the following:
+
+- Create a new test that describes a feature to be implemented.
+- Run the new test and make sure it fails. It is expected since there's no implementation yet.
+- Write simple code to make the new test pass.
+- Run all tests and make sure they all pass.
+- Improve code and make sure tests are still OK.
+
+After it's done the process is repeated again for another feature or improvement. If the existing feature is to be changed,
+tests should be changed as well.
+
+> **Tip**: If you feel that you are losing time doing a lot of small and simple iterations, try covering more by your
+> test scenario so you do more before executing tests again. If you're debugging too much, try doing the opposite.
+
+The reason to create tests before doing any implemenation is that it allows us to focus on what we want to achieve
+and fully dive into "how to do it" afterwards. Usually it leads to better abstractions and easier test maintenance when
+it comes to feature adjustments or less coupled components.
+
+So to sum up the pros of such an approach are the following:
+
+- Keeps you focused on one thing at a time which results in improved planning and implementation.
+- Results in test-covering more features in greater detail i.e. if tests are OK most likely nothing's broken.
+
+In the long term it usually gives you a good time-saving effect.
+
+> **Tip**: If you want to know more about the principles for gathering software requirements and modeling the subject
+> matter it's good to learn [Domain Driven Development (DDD)](https://en.wikipedia.org/wiki/Domain-driven_design).
+
+When and how to test
+------------------
+
+While the test first approach described above makes sense for long term and relatively complex projects it could be overkill
+for simpler ones. There are some indicators of when it's appropriate:
+
+- Project is already large and complex.
+- Project requirements are starting to get complex. Project grows constantly.
+- Project is meant to be long term.
+- The cost of the failure is too high.
+
+There's nothing wrong in creating tests covering behavior of existing implementation.
+
+- Project is a legacy one to be gradually renewed.
+- You've got a project to work on and it has no tests.
+
+In some cases any form of automated testing could be overkill:
+
+- Project is simple and isn't getting anymore complex.
+- It's a one-time project that will no longer be worked on.
+
+Still if you have time it's good to automate testing in these cases as well.
+
+Further reading
+-------------
+
+- Test Driven Development: By Example / Kent Beck. ISBN: 0321146530.
+Testing environment setup
+======================
+
+> Note: This section is under development.
+
+Yii2 has officially maintained integration with [`Codeception`](https://github.com/Codeception/Codeception) testing
+framework that allows you to create the following test types:
+
+- [Unit testing](test-unit.md) - verifies that a single unit of code is working as expected;
+- [Functional testing](test-functional.md) - verifies scenarios from a user's perspective via browser emulation;
+- [Acceptance testing](test-acceptance.md) - verifies scenarios from a user's perspective in a browser.
+
+Yii provides ready to use test sets for all three test types in both
+[`yii2-basic`](https://github.com/yiisoft/yii2/tree/master/apps/basic) and
+[`yii2-advanced`](https://github.com/yiisoft/yii2/tree/master/apps/advanced) application templates.
+
+In order to run tests you need to install [Codeception](https://github.com/Codeception/Codeception). A good way to
+install it is the following:
+
+```
+composer global require "codeception/codeception=2.0.*"
+composer global require "codeception/specify=*"
+composer global require "codeception/verify=*"
+```
+
+If you've never used Composer for global packages before, run `composer global status`. It should output:
+
+```
+Changed current directory to <directory>
+```
+
+Then add `<directory>/vendor/bin` to you `PATH` environment variable. Now we're able to use `codecept` from command
+line globally.
+Unit Tests
+==========
+
+> Note: This section is under development.
+
+A unit test verifies that a single unit of code is working as expected. In object-oriented programming, the most basic
+code unit is a class. A unit test thus mainly needs to verify that each of the class interface methods works properly.
+That is, given different input parameters, the test verifies the method returns expected results.
+Unit tests are usually developed by people who write the classes being tested.
+
+Unit testing in Yii is built on top of PHPUnit and, optionally, Codeception so it's recommended to go through their docs:
+
+- [PHPUnit docs starting from chapter 2](http://phpunit.de/manual/current/en/writing-tests-for-phpunit.html).
+- [Codeception Unit Tests](http://codeception.com/docs/06-UnitTests).
+
+Running basic and advanced template unit tests
+----------------------------------------------
+
+Please refer to instructions provided in `apps/advanced/tests/README.md` and `apps/basic/tests/README.md`.
+
+Framework unit tests
+--------------------
+
+If you want to run unit tests for Yii framework itself follow
+"[Getting started with Yii2 development](https://github.com/yiisoft/yii2/blob/master/docs/internals/getting-started.md)".
+Functional Tests
+================
+
+> Note: This section is under development.
+
+- http://codeception.com/docs/05-FunctionalTests
+
+Running basic and advanced template functional tests
+----------------------------------------------------
+
+Please refer to instructions provided in `apps/advanced/tests/README.md` and `apps/basic/tests/README.md`.Acceptance Tests
+================
+
+> Note: This section is under development.
+
+- http://codeception.com/docs/04-AcceptanceTests
+
+Running basic and advanced template acceptance tests
+----------------------------------------------------
+
+Please refer to instructions provided in `apps/advanced/tests/README.md` and `apps/basic/tests/README.md`.
+Fixtures
+========
+
+Fixtures are an important part of testing. Their main purpose is to set up the environment in a fixed/known state
+so that your tests are repeatable and run in an expected way. Yii provides a fixture framework that allows
+you to define your fixtures precisely and use them easily.
+
+A key concept in the Yii fixture framework is the so-called *fixture object*. A fixture object represents
+a particular aspect of a test environment and is an instance of [[yii\test\Fixture]] or its child class. For example,
+you may use `UserFixture` to make sure the user DB table contains a fixed set of data. You load one or multiple
+fixture objects before running a test and unload them when finishing.
+
+A fixture may depend on other fixtures, specified via its [[yii\test\Fixture::depends]] property.
+When a fixture is being loaded, the fixtures it depends on will be automatically loaded BEFORE the fixture;
+and when the fixture is being unloaded, the dependent fixtures will be unloaded AFTER the fixture.
+
+
+Defining a Fixture
+------------------
+
+To define a fixture, create a new class by extending [[yii\test\Fixture]] or [[yii\test\ActiveFixture]].
+The former is best suited for general purpose fixtures, while the latter has enhanced features specifically
+designed to work with database and ActiveRecord.
+
+The following code defines a fixture about the `User` ActiveRecord and the corresponding user table.
+
+```php
+<?php
+namespace app\tests\fixtures;
+
+use yii\test\ActiveFixture;
+
+class UserFixture extends ActiveFixture
+{
+    public $modelClass = 'app\models\User';
+}
+```
+
+> Tip: Each `ActiveFixture` is about preparing a DB table for testing purpose. You may specify the table
+> by setting either the [[yii\test\ActiveFixture::tableName]] property or the [[yii\test\ActiveFixture::modelClass]]
+> property. If the latter, the table name will be taken from the `ActiveRecord` class specified by `modelClass`.
+
+> Note: [[yii\test\ActiveFixture]] is only suited for SQL databases. For NoSQL databases, Yii provides the following
+> `ActiveFixture` classes:
+>
+> - Mongo DB: [[yii\mongodb\ActiveFixture]]
+> - Elasticsearch: [[yii\elasticsearch\ActiveFixture]] (since version 2.0.2)
+
+
+The fixture data for an `ActiveFixture` fixture is usually provided in a file located at `FixturePath/data/TableName.php`,
+where `FixturePath` stands for the directory containing the fixture class file, and `TableName`
+is the name of the table associated with the fixture. In the example above, the file should be
+`@app/tests/fixtures/data/user.php`. The data file should return an array of data rows
+to be inserted into the user table. For example,
+
+```php
+<?php
+return [
+    'user1' => [
+        'username' => 'lmayert',
+        'email' => 'strosin.vernice@jerde.com',
+        'auth_key' => 'K3nF70it7tzNsHddEiq0BZ0i-OU8S3xV',
+        'password' => '$2y$13$WSyE5hHsG1rWN2jV8LRHzubilrCLI5Ev/iK0r3jRuwQEs2ldRu.a2',
+    ],
+    'user2' => [
+        'username' => 'napoleon69',
+        'email' => 'aileen.barton@heaneyschumm.com',
+        'auth_key' => 'dZlXsVnIDgIzFgX4EduAqkEPuphhOh9q',
+        'password' => '$2y$13$kkgpvJ8lnjKo8RuoR30ay.RjDf15bMcHIF7Vz1zz/6viYG5xJExU6',
+    ],
+];
+```
+
+You may give an alias to a row so that later in your test, you may refer to the row via the alias. In the above example,
+the two rows are aliased as `user1` and `user2`, respectively.
+
+Also, you do not need to specify the data for auto-incremental columns. Yii will automatically fill the actual
+values into the rows when the fixture is being loaded.
+
+> Tip: You may customize the location of the data file by setting the [[yii\test\ActiveFixture::dataFile]] property.
+> You may also override [[yii\test\ActiveFixture::getData()]] to provide the data.
+
+As we described earlier, a fixture may depend on other fixtures. For example, a `UserProfileFixture` may need to depends on `UserFixture`
+because the user profile table contains a foreign key pointing to the user table.
+The dependency is specified via the [[yii\test\Fixture::depends]] property, like the following,
+
+```php
+namespace app\tests\fixtures;
+
+use yii\test\ActiveFixture;
+
+class UserProfileFixture extends ActiveFixture
+{
+    public $modelClass = 'app\models\UserProfile';
+    public $depends = ['app\tests\fixtures\UserFixture'];
+}
+```
+
+The dependency also ensures, that the fixtures are loaded and unloaded in a well defined order. In the above example `UserFixture` will
+always be loaded before `UserProfileFixture` to ensure all foreign key references exist and will be unloaded after `UserProfileFixture`
+has been unloaded for the same reason.
+
+In the above, we have shown how to define a fixture about a DB table. To define a fixture not related with DB
+(e.g. a fixture about certain files and directories), you may extend from the more general base class
+[[yii\test\Fixture]] and override the [[yii\test\Fixture::load()|load()]] and [[yii\test\Fixture::unload()|unload()]] methods.
+
+
+Using Fixtures
+--------------
+
+If you are using [CodeCeption](http://codeception.com/) to test your code, you should consider using
+the `yii2-codeception` extension which has built-in support for loading and accessing fixtures.
+If you are using other testing frameworks, you may use [[yii\test\FixtureTrait]] in your test cases
+to achieve the same goal.
+
+In the following we will describe how to write a `UserProfile` unit test class using `yii2-codeception`.
+
+In your unit test class extending [[yii\codeception\DbTestCase]] or [[yii\codeception\TestCase]],
+declare which fixtures you want to use in the [[yii\test\FixtureTrait::fixtures()|fixtures()]] method. For example,
+
+```php
+namespace app\tests\unit\models;
+
+use yii\codeception\DbTestCase;
+use app\tests\fixtures\UserProfileFixture;
+
+class UserProfileTest extends DbTestCase
+{
+    public function fixtures()
+    {
+        return [
+            'profiles' => UserProfileFixture::className(),
+        ];
+    }
+
+    // ...test methods...
+}
+```
+
+The fixtures listed in the `fixtures()` method will be automatically loaded before running every test method
+in the test case and unloaded after finishing every test method. And as we described before, when a fixture is
+being loaded, all its dependent fixtures will be automatically loaded first. In the above example, because
+`UserProfileFixture` depends on `UserFixture`, when running any test method in the test class,
+two fixtures will be loaded sequentially: `UserFixture` and `UserProfileFixture`.
+
+When specifying fixtures in `fixtures()`, you may use either a class name or a configuration array to refer to
+a fixture. The configuration array will let you customize the fixture properties when the fixture is loaded.
+
+You may also assign an alias to a fixture. In the above example, the `UserProfileFixture` is aliased as `profiles`.
+In the test methods, you may then access a fixture object using its alias. For example, `$this->profiles` will
+return the `UserProfileFixture` object.
+
+Because `UserProfileFixture` extends from `ActiveFixture`, you may further use the following syntax to access
+the data provided by the fixture:
+
+```php
+// returns the data row aliased as 'user1'
+$row = $this->profiles['user1'];
+// returns the UserProfile model corresponding to the data row aliased as 'user1'
+$profile = $this->profiles('user1');
+// traverse every data row in the fixture
+foreach ($this->profiles as $row) ...
+```
+
+> Info: `$this->profiles` is still of `UserProfileFixture` type. The above access features are implemented
+> through PHP magic methods.
+
+
+Defining and Using Global Fixtures
+----------------------------------
+
+The fixtures described above are mainly used by individual test cases. In most cases, you also need some global
+fixtures that are applied to ALL or many test cases. An example is [[yii\test\InitDbFixture]] which does
+two things:
+
+* Perform some common initialization tasks by executing a script located at `@app/tests/fixtures/initdb.php`;
+* Disable the database integrity check before loading other DB fixtures, and re-enable it after other DB fixtures are unloaded.
+
+Using global fixtures is similar to using non-global ones. The only difference is that you declare these fixtures
+in [[yii\codeception\TestCase::globalFixtures()]] instead of `fixtures()`. When a test case loads fixtures, it will
+first load global fixtures and then non-global ones.
+
+By default, [[yii\codeception\DbTestCase]] already declares `InitDbFixture` in its `globalFixtures()` method.
+This means you only need to work with `@app/tests/fixtures/initdb.php` if you want to do some initialization work
+before each test. You may otherwise simply focus on developing each individual test case and the corresponding fixtures.
+
+
+Organizing Fixture Classes and Data Files
+-----------------------------------------
+
+By default, fixture classes look for the corresponding data files under the `data` folder which is a sub-folder
+of the folder containing the fixture class files. You can follow this convention when working with simple projects.
+For big projects, chances are that you often need to switch different data files for the same fixture class for
+different tests. We thus recommend that you organize the data files in a hierarchical way that is similar to
+your class namespaces. For example,
+
+```
+# under folder tests\unit\fixtures
+
+data\
+    components\
+        fixture_data_file1.php
+        fixture_data_file2.php
+        ...
+        fixture_data_fileN.php
+    models\
+        fixture_data_file1.php
+        fixture_data_file2.php
+        ...
+        fixture_data_fileN.php
+# and so on
+```
+
+In this way you will avoid collision of fixture data files between tests and use them as you need.
+
+> Note: In the example above fixture files are named only for example purpose. In real life you should name them
+> according to which fixture class your fixture classes are extending from. For example, if you are extending
+> from [[yii\test\ActiveFixture]] for DB fixtures, you should use DB table names as the fixture data file names;
+> If you are extending from [[yii\mongodb\ActiveFixture]] for MongoDB fixtures, you should use collection names as the file names.
+
+The similar hierarchy can be used to organize fixture class files. Instead of using `data` as the root directory, you may
+want to use `fixtures` as the root directory to avoid conflict with the data files.
+
+
+Summary
+-------
+
+> Note: This section is under development.
+
+In the above, we have described how to define and use fixtures. Below we summarize the typical workflow
+of running unit tests related with DB:
+
+1. Use `yii migrate` tool to upgrade your test database to the latest version;
+2. Run a test case:
+   - Load fixtures: clean up the relevant DB tables and populate them with fixture data;
+   - Perform the actual test;
+   - Unload fixtures.
+3. Repeat Step 2 until all tests finish.
+
+
+**To be cleaned up below**
+
+Managing Fixtures
+=================
+
+> Note: This section is under development.
+>
+> todo: this tutorial may be merged with the above part of test-fixtures.md
+
+Fixtures are important part of testing. Their main purpose is to populate you with data that needed by testing
+different cases. With this data using your tests becoming more efficient and useful.
+
+Yii supports fixtures via the `yii fixture` command line tool. This tool supports:
+
+* Loading fixtures to different storage such as: RDBMS, NoSQL, etc;
+* Unloading fixtures in different ways (usually it is clearing storage);
+* Auto-generating fixtures and populating it with random data.
+
+Fixtures format
+---------------
+
+Fixtures are objects with different methods and configurations, refer to official [documentation](https://github.com/yiisoft/yii2/blob/master/docs/guide/test-fixture.md) on them.
+Lets assume we have fixtures data to load:
+
+```
+#users.php file under fixtures data path, by default @tests\unit\fixtures\data
+
+return [
+    [
+        'name' => 'Chase',
+        'login' => 'lmayert',
+        'email' => 'strosin.vernice@jerde.com',
+        'auth_key' => 'K3nF70it7tzNsHddEiq0BZ0i-OU8S3xV',
+        'password' => '$2y$13$WSyE5hHsG1rWN2jV8LRHzubilrCLI5Ev/iK0r3jRuwQEs2ldRu.a2',
+    ],
+    [
+        'name' => 'Celestine',
+        'login' => 'napoleon69',
+        'email' => 'aileen.barton@heaneyschumm.com',
+        'auth_key' => 'dZlXsVnIDgIzFgX4EduAqkEPuphhOh9q',
+        'password' => '$2y$13$kkgpvJ8lnjKo8RuoR30ay.RjDf15bMcHIF7Vz1zz/6viYG5xJExU6',
+    ],
+];
+```
+If we are using fixture that loads data into database then these rows will be applied to `users` table. If we are using nosql fixtures, for example `mongodb`
+fixture, then this data will be applied to `users` mongodb collection. In order to learn about implementing various loading strategies and more, refer to official [documentation](https://github.com/yiisoft/yii2/blob/master/docs/guide/test-fixture.md).
+Above fixture example was auto-generated by `yii2-faker` extension, read more about it in these [section](#auto-generating-fixtures).
+Fixture classes name should not be plural.
+
+Loading fixtures
+----------------
+
+Fixture classes should be suffixed by `Fixture` class. By default fixtures will be searched under `tests\unit\fixtures` namespace, you can
+change this behavior with config or command options. You can exclude some fixtures due load or unload by specifying `-` before its name like `-User`.
+
+To load fixture, run the following command:
+
+```
+yii fixture/load <fixture_name>
+```
+
+The required `fixture_name` parameter specifies a fixture name which data will be loaded. You can load several fixtures at once.
+Below are correct formats of this command:
+
+```
+// load `User` fixture
+yii fixture/load User
+
+// same as above, because default action of "fixture" command is "load"
+yii fixture User
+
+// load several fixtures
+yii fixture User UserProfile
+
+// load all fixtures
+yii fixture/load "*"
+
+// same as above
+yii fixture "*"
+
+// load all fixtures except ones
+yii fixture "*" -DoNotLoadThisOne
+
+// load fixtures, but search them in different namespace. By default namespace is: tests\unit\fixtures.
+yii fixture User --namespace='alias\my\custom\namespace'
+
+// load global fixture `some\name\space\CustomFixture` before other fixtures will be loaded.
+// By default this option is set to `InitDbFixture` to disable/enable integrity checks. You can specify several
+// global fixtures separated by comma.
+yii fixture User --globalFixtures='some\name\space\Custom'
+```
+
+Unloading fixtures
+------------------
+
+To unload fixture, run the following command:
+
+```
+// unload Users fixture, by default it will clear fixture storage (for example "users" table, or "users" collection if this is mongodb fixture).
+yii fixture/unload User
+
+// Unload several fixtures
+yii fixture/unload User,UserProfile
+
+// unload all fixtures
+yii fixture/unload "*"
+
+// unload all fixtures except ones
+yii fixture/unload "*" -DoNotUnloadThisOne
+
+```
+
+Same command options like: `namespace`, `globalFixtures` also can be applied to this command.
+
+Configure Command Globally
+--------------------------
+While command line options allow us to configure the migration command
+on-the-fly, sometimes we may want to configure the command once for all. For example you can configure
+different migration path as follows:
+
+```
+'controllerMap' => [
+    'fixture' => [
+        'class' => 'yii\console\controllers\FixtureController',
+        'namespace' => 'myalias\some\custom\namespace',
+        'globalFixtures' => [
+            'some\name\space\Foo',
+            'other\name\space\Bar'
+        ],
+    ],
+]
+```
+
+Auto-generating fixtures
+------------------------
+
+Yii also can auto-generate fixtures for you based on some template. You can generate your fixtures with different data on different languages and formats.
+These feature is done by [Faker](https://github.com/fzaninotto/Faker) library and `yii2-faker` extension.
+See extension [guide](https://github.com/yiisoft/yii2/tree/master/extensions/faker) for more docs.
+Advanced Application Template
+=============================
+
+> Note: This section is under development.
+
+This template is for large projects developed in teams where the backend is divided from the frontend, application is deployed
+to multiple servers etc. This application template also goes a bit further regarding features and provides essential
+database, signup and password restore out of the box.
+
+The following table compares the difference between the advanced and the basic application templates:
+
+
+| Feature  |  Basic  |  Advanced |
+|---|:---:|:---:|
+| Project structure |  ✓  |  ✓  |
+| Site controller |  ✓  |  ✓  |
+| User login/logout |   ✓  |  ✓  |
+| Forms  |   ✓  |  ✓  |
+| DB connection  |   ✓  |  ✓  |
+| Console command  |   ✓  |  ✓  |
+| Asset bundle  |   ✓  |  ✓  |
+| Codeception tests  |   ✓  |  ✓  |
+| Twitter Bootstrap  |  ✓   |  ✓  |
+| Front- and back-end apps  |    |  ✓  |
+| Ready to use User model |    |  ✓  |
+| User signup and password restore  |     |  ✓  |
+
+
+Installation
+------------
+
+### Install via Composer
+
+If you do not have [Composer](http://getcomposer.org/), follow the instructions in the
+[Installing Yii](start-installation.md#installing-via-composer) section to install it.
+
+With Composer installed, you can then install the application using the following commands:
+
+    composer global require "fxp/composer-asset-plugin:1.0.0-beta4"
+    composer create-project --prefer-dist yiisoft/yii2-app-advanced yii-application
+
+The first command installs the [composer asset plugin](https://github.com/francoispluchino/composer-asset-plugin/)
+which allows managing bower and npm package dependencies through Composer. You only need to run this command
+once for all. The second command installs the advanced application in a directory named `yii-application`.
+You can choose a different directory name if you want.
+
+Getting started
+---------------
+
+After you install the application, you have to conduct the following steps to initialize
+the installed application. You only need to do these once for all.
+
+1. Execute the `init` command and select `dev` as environment.
+
+    ```
+    php /path/to/yii-application/init
+    ```
+
+    Otherwise, in production execute `init` in non-interactive mode.
+
+    ```
+    php /path/to/yii-application/init --env=Production --overwrite=All
+    ```
+
+2. Create a new database and adjust the `components.db` configuration in `common/config/main-local.php` accordingly.
+3. Apply migrations with console command `yii migrate`.
+4. Set document roots of your web server:
+
+- for frontend `/path/to/yii-application/frontend/web/` and using the URL `http://frontend/`
+- for backend `/path/to/yii-application/backend/web/` and using the URL `http://backend/`
+
+To login into the application, you need to first sign up, with any of your email address, username and password. Then, you can login into the application with same email address and password at any time.
+
+Directory structure
+-------------------
+
+The root directory contains the following subdirectories:
+
+- `backend` - backend web application.
+- `common` - files common to all applications.
+- `console` - console application.
+- `environments` - environment configs.
+- `frontend` - frontend web application.
+
+Root directory contains a set of files.
+
+- `.gitignore` contains a list of directories ignored by git version system. If you need something never get to your source
+  code repository, add it there.
+- `composer.json` - Composer config described in "Configuring Composer" below.
+- `init` - initialization script described in "Configuration and environments" below.
+- `init.bat` - same for Windows.
+- `LICENSE.md` - license info. Put your project license there. Especially when opensourcing.
+- `README.md` - basic info about installing template. Consider replacing it with information about your project and its
+  installation.
+- `requirements.php` - Yii requirements checker.
+- `yii` - console application bootstrap.
+- `yii.bat` - same for Windows.
+
+Predefined path aliases
+-----------------------
+
+- `@yii` - framework directory.
+- `@app` - base path of currently running application.
+- `@common` - common directory.
+- `@frontend` - frontend web application directory.
+- `@backend` - backend web application directory.
+- `@console` - console directory.
+- `@runtime` - runtime directory of currently running web application.
+- `@vendor` - Composer vendor directory.
+- `@bower` - vendor directory that contains the [bower packages](http://bower.io/).
+- `@npm` - vendor directory that contains [npm packages](https://www.npmjs.org/).
+- `@web` - base URL of currently running web application.
+- `@webroot` - web root directory of currently running web application.
+
+The aliases specific to the directory structure of the advanced application
+(`@common`,  `@frontend`, `@backend`, and `@console`) are defined in `common/config/bootstrap.php`.
+
+
+Applications
+------------
+
+There are three applications in advanced template: frontend, backend and console. Frontend is typically what is presented
+to end user, the project itself. Backend is admin panel, analytics and such functionality. Console is typically used for
+cron jobs and low-level server management. Also it's used during application deployment and handles migrations and assets.
+
+There's also a `common` directory that contains files used by more than one application. For example, `User` model.
+
+frontend and backend are both web applications and both contain the `web` directory. That's the webroot you should point your
+web server to.
+
+Each application has its own namespace and alias corresponding to its name. Same applies to common directory.
+
+Configuration and environments
+------------------------------
+
+There are multiple problems with a typical approach to configuration:
+
+- Each team member has its own configuration options. Committing such config will affect other team members.
+- Production database password and API keys should not end up in the repository.
+- There are multiple server environments: development, testing, production. Each should have its own configuration.
+- Defining all configuration options for each case is very repetitive and takes too much time to maintain.
+
+In order to solve these issues Yii introduces a simple environments concept. Each environment is represented
+by a set of files under the `environments` directory. The `init` command is used to switch between these. What it really does is
+copy everything from the environment directory over to the root directory where all applications are.
+
+By default there are two environments: `dev` and `prod`. First is for development. It has all the developer tools
+and debug turned on. Second is for server deployments. It has debug and developer tools turned off. 
+
+Typically environment contains application bootstrap files such as `index.php` and config files suffixed with
+`-local.php`. These are added to `.gitignore` and never added to source code repository.
+
+In order to avoid duplication configurations are overriding each other. For example, the frontend reads configuration in the
+following order:
+
+- `common/config/main.php`
+- `common/config/main-local.php`
+- `frontend/config/main.php`
+- `frontend/config/main-local.php`
+
+Parameters are read in the following order:
+
+- `common/config/params.php`
+- `common/config/params-local.php`
+- `frontend/config/params.php`
+- `frontend/config/params-local.php`
+
+The later config file overrides the former.
+
+Here's the full scheme:
+
+![Advanced application configs](images/advanced-app-configs.png)
+
+Configuring Composer
+--------------------
+
+After the application template is installed it's a good idea to adjust default `composer.json` that can be found in the root
+directory:
+
+```json
+{
+    "name": "yiisoft/yii2-app-advanced",
+    "description": "Yii 2 Advanced Application Template",
+    "keywords": ["yii2", "framework", "advanced", "application template"],
+    "homepage": "http://www.yiiframework.com/",
+    "type": "project",
+    "license": "BSD-3-Clause",
+    "support": {
+        "issues": "https://github.com/yiisoft/yii2/issues?state=open",
+        "forum": "http://www.yiiframework.com/forum/",
+        "wiki": "http://www.yiiframework.com/wiki/",
+        "irc": "irc://irc.freenode.net/yii",
+        "source": "https://github.com/yiisoft/yii2"
+    },
+    "minimum-stability": "dev",
+    "require": {
+        "php": ">=5.4.0",
+        "yiisoft/yii2": "*",
+        "yiisoft/yii2-bootstrap": "*",
+        "yiisoft/yii2-swiftmailer": "*"
+    },
+    "require-dev": {
+        "yiisoft/yii2-codeception": "*",
+        "yiisoft/yii2-debug": "*",
+        "yiisoft/yii2-gii": "*",
+        "yiisoft/yii2-faker": "*"
+    },
+    "config": {
+        "process-timeout": 1800
+    },
+    "extra": {
+        "asset-installer-paths": {
+            "npm-asset-library": "vendor/npm",
+            "bower-asset-library": "vendor/bower"
+        }
+    }
+}
+```
+
+First we're updating basic information. Change `name`, `description`, `keywords`, `homepage` and `support` to match
+your project.
+
+Now the interesting part. You can add more packages your application needs to the `require` section.
+All these packages are coming from [packagist.org](https://packagist.org/) so feel free to browse the website for useful code.
+
+After your `composer.json` is changed you can run `composer update --prefer-dist`, wait till packages are downloaded and
+installed and then just use them. Autoloading of classes will be handled automatically.
+
+Creating links from backend to frontend
+---------------------------------------
+
+Often it's required to create links from the backend application to the frontend application. Since the frontend application may
+contain its own URL manager rules you need to duplicate that for the backend application by naming it differently:
+
+```php
+return [
+    'components' => [
+        'urlManager' => [
+            // here is your normal backend url manager config
+        ],
+        'urlManagerFrontend' => [
+            // here is your frontend URL manager config
+        ],
+
+    ],
+];
+```
+
+After it is done, you can get an URL pointing to frontend like the following:
+
+```php
+echo Yii::$app->urlManagerFrontend->createUrl(...);
+```
+Creating your own Application structure
+=======================================
+
+> Note: This section is under development.
+
+While the [basic](https://github.com/yiisoft/yii2/tree/master/apps/basic) and [advanced](https://github.com/yiisoft/yii2/tree/master/apps/advanced)
+application templates are great for most of your needs, you may want to create your own application template with which
+to start your projects.
+
+Application templates in Yii are simply repositories containing a `composer.json` file, and registered as a Composer package.
+Any repository can be identified as a Composer package, making it installable via `create-project` Composer command.
+
+Since it's a bit too much to start building your entire template from scratch, it is better to use one of the built-in
+templates as a base. Let's use the basic template here.
+
+Clone the Basic Template
+----------------------------------------
+
+The first step is to clone the basic Yii template's Git repository:
+
+```bash
+git clone git@github.com:yiisoft/yii2-app-basic.git
+```
+
+Then wait for the repository to be downloaded to your computer. Since the changes made to the template won't be pushed back, you can delete the `.git` diretory and all
+of its contents from the download.
+
+Modify the Files
+------------
+
+Next, you'll want to modify the `composer.json` to reflect your template. Change the `name`, `description`, `keywords`, `homepage`, `license`, and `support` values
+to describe your new template. Also adjust the `require`, `require-dev`, `suggest`, and other options to match your template's requirements.
+
+> Note: In the `composer.json` file, use the `writable` parameter under `extra` to specify
+> per file permissions to be set after an application is created using the template.
+
+Next, actually modify the structure and contents of the application as you would like the default to be. Finally, update the README file to be applicable to your template.
+
+Make a Package
+--------------
+
+With the template defined, create a Git repository from it, and push your files there. If you're going to open source your template, [Github](http://github.com) is the best place to host it. If you intend to keep your template non-collaborative, any Git repository site will do.
+
+Next, you need to register your package for Composer's sake. For public templates, the package should be registered at [Packagist](https://packagist.org/).
+For private templates, it is a bit more tricky to register the package. For instructions, see the [Composer documentation](https://getcomposer.org/doc/05-repositories.md#hosting-your-own).
+
+Use the Template
+------
+
+That's all that's required to create a new Yii application template. Now you can create projects using your template:
+
+```
+composer global require "fxp/composer-asset-plugin:1.0.0-beta4"
+composer create-project --prefer-dist --stability=dev mysoft/yii2-app-coolone new-project
+```
+Console applications
+====================
+
+> Note: This section is under development.
+
+Yii has full featured support for console applications, whose structure is very similar to a Yii web application. A console application
+consists of one or more [[yii\console\Controller]] classes, which are often referred to as "commands" in the console environment. Each controller can also have one or more actions, just like web controllers.
+
+
+Usage <a name="usage"></a>
+-----
+
+You execute a console controller action using the following syntax:
+
+```
+yii <route> [--option1=value1 --option2=value2 ... argument1 argument2 ...]
+```
+
+For example, the [[yii\console\controllers\MigrateController::actionCreate()|MigrateController::actionCreate()]]
+with [[yii\console\controllers\MigrateController::$migrationTable|MigrateController::$migrationTable]] set can
+be called from command line like so:
+
+```
+yii migrate/create --migrationTable=my_migration
+```
+
+In the above `yii` is the console application entry script which is described below.
+
+> **Note**: When using `*` in console don't forget to quote it as `"*"` in order to avoid executing it as a shell
+> glob that will be replaced by all file names of the current directory.
+
+
+Entry script <a name="entry-script"></a>
+------------
+
+The console application entry script is equivalent to the `index.php` bootstrap file used for the web application.
+The console entry script is typically called `yii`, and located in your application's root directory.
+It contains code like the following:
+
+```php
+#!/usr/bin/env php
+<?php
+/**
+ * Yii console bootstrap file.
+ */
+
+defined('YII_DEBUG') or define('YII_DEBUG', true);
+
+// fcgi doesn't have STDIN and STDOUT defined by default
+defined('STDIN') or define('STDIN', fopen('php://stdin', 'r'));
+defined('STDOUT') or define('STDOUT', fopen('php://stdout', 'w'));
+
+require(__DIR__ . '/vendor/autoload.php');
+require(__DIR__ . '/vendor/yiisoft/yii2/Yii.php');
+
+$config = require(__DIR__ . '/config/console.php');
+
+$application = new yii\console\Application($config);
+$exitCode = $application->run();
+exit($exitCode);
+```
+
+This script will be created as part of your application; you're free to edit it to suit your needs. The `YII_DEBUG` constant can be set to `false` if you do
+not want to see a stack trace on error, and/or if you want to improve the overall performance. In both basic and advanced application
+templates, the console application entry script has debugging enabled by default to provide a more developer-friendly environment.
+
+
+Configuration <a name="configuration"></a>
+-------------
+
+As can be seen in the code above, the console application uses its own configuration file, named `console.php`. In this file
+you should configure various [application components](structure-application-components.md) and properties for the console application in particular.
+
+If your web application and console application share a lot of configuration parameters and values, you may consider moving the common
+parts into a separate file, and including this file in both of the application configurations (web and console). You can see an example of this in the "advanced" application template.
+
+> Tip: Sometimes, you may want to run a console command using an application configuration that is different
+> from the one specified in the entry script. For example, you may want to use the `yii migrate` command to
+> upgrade your test databases, which are configured in each individual test suite. To change the configuration
+> dynamically, simply specify a custom application configuration
+> file via the `appconfig` option when executing the command:
+> 
+> ```
+> yii <route> --appconfig=path/to/config.php ...
+> ```
+
+
+Creating your own console commands <a name="create-command"></a>
+----------------------------------
+
+### Console Controller and Action
+
+A console command is defined as a controller class extending from [[yii\console\Controller]]. In the controller class,
+you define one or more actions that correspond to sub-commands of the controller. Within each action, you write code that implements the appropriate tasks for that particular sub-command.
+
+When running a command, you need to specify the route to the  controller action. For example,
+the route `migrate/create` invokes the sub-command that corresponds to the
+[[yii\console\controllers\MigrateController::actionCreate()|MigrateController::actionCreate()]] action method.
+If a route offered during execution does not contain an action ID, the default action will be executed (as with a web controller).
+
+### Options
+
+By overriding the [[yii\console\Controller::options()]] method, you can specify options that are available
+to a console command (controller/actionID). The method should return a list of the controller class's public properties.
+When running a command, you may specify the value of an option using the syntax `--OptionName=OptionValue`.
+This will assign `OptionValue` to the `OptionName` property of the controller class.
+
+If the default value of an option is of an array type and you set this option while running the command,
+the option value will be converted into an array by splitting the input string on any commas.
+
+### Arguments
+
+Besides options, a command can also receive arguments. The arguments will be passed as the parameters to the action
+method corresponding to the requested sub-command. The first argument corresponds to the first parameter, the second
+corresponds to the second, and so on. If not enough arguments are provided when the command is called, the corresponding parameters
+will take the declared default values, if defined. If no default value is set, and no value is provided at runtime, the command will exit with an error.
+
+You may use the `array` type hint to indicate that an argument should be treated as an array. The array will be generated
+by splitting the input string on commas.
+
+The following example shows how to declare arguments:
+
+```php
+class ExampleController extends \yii\console\Controller
+{
+    // The command "yii example/create test" will call "actionCreate('test')"
+    public function actionCreate($name) { ... }
+
+    // The command "yii example/index city" will call "actionIndex('city', 'name')"
+    // The command "yii example/index city id" will call "actionIndex('city', 'id')"
+    public function actionIndex($category, $order = 'name') { ... }
+
+    // The command "yii example/add test" will call "actionAdd(['test'])"
+    // The command "yii example/add test1,test2" will call "actionAdd(['test1', 'test2'])"
+    public function actionAdd(array $name) { ... }
+}
+```
+
+
+### Exit Code
+
+Using exit codes is a best practice for console application development. Conventionally, a command returns `0` to indicate that
+everything is OK. If the command returns a number greater than zero, that's considered to be indicative of an error. The number returned will be the error
+code, potentially usable to find out details about the error.
+For example `1` could stand generally for an unknown error and all codes above would be reserved for specific cases: input errors, missing files, and so forth.
+
+To have your console command return an exit code, simply return an integer in the controller action
+method:
+
+```php
+public function actionIndex()
+{
+    if (/* some problem */) {
+        echo "A problem occured!\n";
+        return 1;
+    }
+    // do something
+    return 0;
+}
+```
+
+There are some predefined constants you can use:
+
+- `Controller::EXIT_CODE_NORMAL` with value of `0`;
+- `Controller::EXIT_CODE_ERROR` with value of `1`.
+
+It's a good practice to define meaningful constants for your controller in case you have more error code types.
+
+### Formatting and colors
+
+Yii console supports formatted output that is automatically degraded to non-formatted one if it's not supported
+by terminal running the command.
+
+Outputting formatted strings is simple. Here's how to output some bold text:
+
+```php
+$this->stdout("Hello?\n", Console::BOLD);
+```
+
+If you need to build string dynamically combining multiple styles it's better to use `ansiFormat`:
+
+```php
+$name = $this->ansiFormat('Alex', Console::FG_YELLOW);
+echo "Hello, my name is $name.";
+```
+Core Validators
+===============
+
+Yii provides a set of commonly used core validators, found primarily under the `yii\validators` namespace.
+Instead of using lengthy validator class names, you may use *aliases* to specify the use of these core
+validators. For example, you can use the alias `required` to refer to the [[yii\validators\RequiredValidator]] class:
+
+```php
+public function rules()
+{
+    return [
+        [['email', 'password'], 'required'],
+    ];
+}
+```
+
+The [[yii\validators\Validator::builtInValidators]] property declares all supported validator aliases.
+
+In the following, we will describe the main usage and properties of every core validator.
+
+
+## [[yii\validators\BooleanValidator|boolean]] <a name="boolean"></a>
+
+```php
+[
+    // checks if "selected" is either 0 or 1, regardless of data type
+    ['selected', 'boolean'],
+
+    // checks if "deleted" is of boolean type, either true or false
+    ['deleted', 'boolean', 'trueValue' => true, 'falseValue' => false, 'strict' => true],
+]
+```
+
+This validator checks if the input value is a boolean.
+
+- `trueValue`: the value representing *true*. Defaults to `'1'`.
+- `falseValue`: the value representing *false*. Defaults to `'0'`.
+- `strict`: whether the type of the input value should match that of `trueValue` and `falseValue`. Defaults to `false`.
+
+
+> Note: Because data input submitted via HTML forms are all strings, you normally should leave the
+  [[yii\validators\BooleanValidator::strict|strict]] property as false.
+
+
+## [[yii\captcha\CaptchaValidator|captcha]] <a name="captcha"></a>
+
+```php
+[
+    ['verificationCode', 'captcha'],
+]
+```
+
+This validator is usually used together with [[yii\captcha\CaptchaAction]] and [[yii\captcha\Captcha]]
+to make sure an input is the same as the verification code displayed by [[yii\captcha\Captcha|CAPTCHA]] widget.
+
+- `caseSensitive`: whether the comparison of the verification code is case sensitive. Defaults to false.
+- `captchaAction`: the [route](structure-controllers.md#routes) corresponding to the
+  [[yii\captcha\CaptchaAction|CAPTCHA action]] that renders the CAPTCHA image. Defaults to `'site/captcha'`.
+- `skipOnEmpty`: whether the validation can be skipped if the input is empty. Defaults to false,
+  which means the input is required.
+  
+
+## [[yii\validators\CompareValidator|compare]] <a name="compare"></a>
+
+```php
+[
+    // validates if the value of "password" attribute equals to that of "password_repeat"
+    ['password', 'compare'],
+
+    // validates if age is greater than or equal to 30
+    ['age', 'compare', 'compareValue' => 30, 'operator' => '>='],
+]
+```
+
+This validator compares the specified input value with another one and make sure if their relationship
+is as specified by the `operator` property.
+
+- `compareAttribute`: the name of the attribute whose value should be compared with. When the validator
+  is being used to validate an attribute, the default value of this property would be the name of
+  the attribute suffixed with `_repeat`. For example, if the attribute being validated is `password`,
+  then this property will default to `password_repeat`.
+- `compareValue`: a constant value that the input value should be compared with. When both 
+  of this property and `compareAttribute` are specified, this property will take precedence.
+- `operator`: the comparison operator. Defaults to `==`, meaning checking if the input value is equal
+  to that of `compareAttribute` or `compareValue`. The following operators are supported:
+     * `==`: check if two values are equal. The comparison is done is non-strict mode.
+     * `===`: check if two values are equal. The comparison is done is strict mode.
+     * `!=`: check if two values are NOT equal. The comparison is done is non-strict mode.
+     * `!==`: check if two values are NOT equal. The comparison is done is strict mode.
+     * `>`: check if value being validated is greater than the value being compared with.
+     * `>=`: check if value being validated is greater than or equal to the value being compared with.
+     * `<`: check if value being validated is less than the value being compared with.
+     * `<=`: check if value being validated is less than or equal to the value being compared with.
+
+
+## [[yii\validators\DateValidator|date]] <a name="date"></a>
+
+```php
+[
+    [['from_date', 'to_date'], 'date'],
+]
+```
+
+This validator checks if the input value is a date, time or datetime in a proper format.
+Optionally, it can convert the input value into a UNIX timestamp and store it in an attribute
+specified via [[yii\validators\DateValidator::timestampAttribute|timestampAttribute]].
+
+- `format`: the date/time format that the value being validated should be in. 
+   This can be a date time pattern as described in the [ICU manual](http://userguide.icu-project.org/formatparse/datetime#TOC-Date-Time-Format-Syntax).
+   Alternatively this can be a string prefixed with `php:` representing a format that can be recognized by the PHP 
+   `Datetime` class. Please refer to <http://php.net/manual/en/datetime.createfromformat.php> on supported formats.
+   If this is not set, it will take the value of `Yii::$app->formatter->dateFormat`.
+- `timestampAttribute`: the name of the attribute to which this validator may assign the UNIX timestamp
+  converted from the input date/time.
+
+In case the input is optional you may also want to add a default value filter in addition to the date validator
+to ensure empty input is stored as `NULL`. Other wise you may end up with dates like `0000-00-00` in your database
+or `1970-01-01` in the input field of a date picker.
+
+```php
+[['from_date', 'to_date'], 'default', 'value' => null],
+```
+
+## [[yii\validators\DefaultValueValidator|default]] <a name="default"></a>
+
+```php
+[
+    // set "age" to be null if it is empty
+    ['age', 'default', 'value' => null],
+
+    // set "country" to be "USA" if it is empty
+    ['country', 'default', 'value' => 'USA'],
+
+    // assign "from" and "to" with a date 3 days and 6 days from today, if they are empty
+    [['from', 'to'], 'default', 'value' => function ($model, $attribute) {
+        return date('Y-m-d', strtotime($attribute === 'to' ? '+3 days' : '+6 days'));
+    }],
+]
+```
+
+This validator does not validate data. Instead, it assigns a default value to the attributes being validated
+if the attributes are empty.
+
+- `value`: the default value or a PHP callable that returns the default value which will be assigned to
+  the attributes being validated if they are empty. The signature of the PHP callable should be as follows,
+
+```php
+function foo($model, $attribute) {
+    // ... compute $value ...
+    return $value;
+}
+```
+
+> Info: How to determine if a value is empty or not is a separate topic covered
+  in the [Empty Values](input-validation.md#handling-empty-inputs) section.
+
+
+## [[yii\validators\NumberValidator|double]] <a name="double"></a>
+
+```php
+[
+    // checks if "salary" is a double number
+    ['salary', 'double'],
+]
+```
+
+This validator checks if the input value is a double number. It is equivalent to the [number](#number) validator.
+
+- `max`: the upper limit (inclusive) of the value. If not set, it means the validator does not check the upper limit.
+- `min`: the lower limit (inclusive) of the value. If not set, it means the validator does not check the lower limit.
+
+
+## [[yii\validators\EmailValidator|email]] <a name="email"></a>
+
+```php
+[
+    // checks if "email" is a valid email address
+    ['email', 'email'],
+]
+```
+
+This validator checks if the input value is a valid email address.
+
+- `allowName`: whether to allow name in the email address (e.g. `John Smith <john.smith@example.com>`). Defaults to false.
+- `checkDNS`, whether to check whether the email's domain exists and has either an A or MX record.
+  Be aware that this check may fail due to temporary DNS problems, even if the email address is actually valid.
+  Defaults to false.
+- `enableIDN`, whether the validation process should take into account IDN (internationalized domain names).
+  Defaults to false. Note that in order to use IDN validation you have to install and enable the `intl` PHP extension,
+  or an exception would be thrown.
+
+
+## [[yii\validators\ExistValidator|exist]] <a name="exist"></a>
+
+```php
+[
+    // a1 needs to exist in the column represented by the "a1" attribute
+    ['a1', 'exist'],
+
+    // a1 needs to exist, but its value will use a2 to check for the existence
+    ['a1', 'exist', 'targetAttribute' => 'a2'],
+
+    // a1 and a2 need to exist together, and they both will receive error message
+    [['a1', 'a2'], 'exist', 'targetAttribute' => ['a1', 'a2']],
+
+    // a1 and a2 need to exist together, only a1 will receive error message
+    ['a1', 'exist', 'targetAttribute' => ['a1', 'a2']],
+
+    // a1 needs to exist by checking the existence of both a2 and a3 (using a1 value)
+    ['a1', 'exist', 'targetAttribute' => ['a2', 'a1' => 'a3']],
+
+    // a1 needs to exist. If a1 is an array, then every element of it must exist.
+    ['a1', 'exist', 'allowArray' => true],
+]
+```
+
+This validator checks if the input value can be found in a table column. It only works
+with [Active Record](db-active-record.md) model attributes. It supports validation against
+either a single column or multiple columns.
+
+- `targetClass`: the name of the [Active Record](db-active-record.md) class that should be used
+  to look for the input value being validated. If not set, the class of the model currently being validated will be used.
+- `targetAttribute`: the name of the attribute in `targetClass` that should be used to validate the existence
+  of the input value. If not set, it will use the name of the attribute currently being validated.
+  You may use an array to validate the existence of multiple columns at the same time. The array values
+  are the attributes that will be used to validate the existence, while the array keys are the attributes
+  whose values are to be validated. If the key and the value are the same, you can just specify the value.
+- `filter`: additional filter to be applied to the DB query used to check the existence of the input value.
+  This can be a string or an array representing the additional query condition (refer to [[yii\db\Query::where()]]
+  on the format of query condition), or an anonymous function with the signature `function ($query)`, where `$query`
+  is the [[yii\db\Query|Query]] object that you can modify in the function.
+- `allowArray`: whether to allow the input value to be an array. Defaults to false. If this property is true
+  and the input is an array, then every element of the array must exist in the target column. Note that
+  this property cannot be set true if you are validating against multiple columns by setting `targetAttribute` as an array.
+
+
+## [[yii\validators\FileValidator|file]] <a name="file"></a>
+
+```php
+[
+    // checks if "primaryImage" is an uploaded image file in PNG, JPG or GIF format.
+    // the file size must be less than 1MB
+    ['primaryImage', 'file', 'extensions' => ['png', 'jpg', 'gif'], 'maxSize' => 1024*1024*1024],
+]
+```
+
+This validator checks if the input is a valid uploaded file.
+
+- `extensions`: a list of file name extensions that are allowed to be uploaded. This can be either
+  an array or a string consisting of file extension names separated by space or comma (e.g. "gif, jpg").
+  Extension names are case-insensitive. Defaults to null, meaning all file name
+  extensions are allowed.
+- `mimeTypes`: a list of file MIME types that are allowed to be uploaded. This can be either an array
+  or a string consisting of file MIME types separated by space or comma (e.g. "image/jpeg, image/png").
+  Mime type names are case-insensitive. Defaults to null, meaning all MIME types are allowed.
+- `minSize`: the minimum number of bytes required for the uploaded file. Defaults to null, meaning no lower limit.
+- `maxSize`: the maximum number of bytes allowed for the uploaded file. Defaults to null, meaning no upper limit.
+- `maxFiles`: the maximum number of files that the given attribute can hold. Defaults to 1, meaning
+  the input must be a single uploaded file. If it is greater than 1, then the input must be an array
+  consisting of at most `maxFiles` number of uploaded files.
+- `checkExtensionByMimeType`: whether to check the file extension by the file's MIME type. If the extension produced by
+  MIME type check differs from the uploaded file extension, the file will be considered as invalid. Defaults to true,
+  meaning perform such check.
+
+`FileValidator` is used together with [[yii\web\UploadedFile]]. Please refer to the [Uploading Files](input-file-upload.md)
+section for complete coverage about uploading files and performing validation about the uploaded files.
+
+
+## [[yii\validators\FilterValidator|filter]] <a name="filter"></a>
+
+```php
+[
+    // trim "username" and "email" inputs
+    [['username', 'email'], 'filter', 'filter' => 'trim', 'skipOnArray' => true],
+
+    // normalize "phone" input
+    ['phone', 'filter', 'filter' => function ($value) {
+        // normalize phone input here
+        return $value;
+    }],
+]
+```
+
+This validator does not validate data. Instead, it applies a filter on the input value and assigns it
+back to the attribute being validated.
+
+- `filter`: a PHP callback that defines a filter. This can be a global function name, an anonymous function, etc.
+  The function signature must be `function ($value) { return $newValue; }`. This property must be set.
+- `skipOnArray`: whether to skip the filter if the input value is an array. Defaults to false.
+  Note that if the filter cannot handle array input, you should set this property to be true. Otherwise some
+  PHP error might occur.
+
+> Tip: If you want to trim input values, you may directly use the [trim](#trim) validator.
+
+> Tip: There are many PHP functions that have the signature expected for the `filter` callback.
+> For example to apply type casting (using e.g. [intval](http://php.net/manual/en/function.intval.php),
+> [boolval](http://php.net/manual/en/function.boolval.php), ...) to ensure a specific type for an attribute,
+> you can simply specify the function names of the filter without the need to wrap them in a closure:
+>
+> ```php
+> ['property', 'filter', 'filter' => 'boolval'],
+> ['property', 'filter', 'filter' => 'intval'],
+> ```
+
+
+## [[yii\validators\ImageValidator|image]] <a name="image"></a>
+
+```php
+[
+    // checks if "primaryImage" is a valid image with proper size
+    ['primaryImage', 'image', 'extensions' => 'png, jpg',
+        'minWidth' => 100, 'maxWidth' => 1000,
+        'minHeight' => 100, 'maxHeight' => 1000,
+    ],
+]
+```
+
+This validator checks if the input value represents a valid image file. It extends from the [file](#file) validator
+and thus inherits all its properties. Besides, it supports the following additional properties specific for image
+validation purpose:
+
+- `minWidth`: the minimum width of the image. Defaults to null, meaning no lower limit.
+- `maxWidth`: the maximum width of the image. Defaults to null, meaning no upper limit.
+- `minHeight`: the minimum height of the image. Defaults to null, meaning no lower limit.
+- `maxHeight`: the maximum height of the image. Defaults to null, meaning no upper limit.
+
+
+## [[yii\validators\RangeValidator|in]] <a name="in"></a>
+
+```php
+[
+    // checks if "level" is 1, 2 or 3
+    ['level', 'in', 'range' => [1, 2, 3]],
+]
+```
+
+This validator checks if the input value can be found among the given list of values.
+
+- `range`: a list of given values within which the input value should be looked for.
+- `strict`: whether the comparison between the input value and the given values should be strict
+  (both the type and value must be the same). Defaults to false.
+- `not`: whether the validation result should be inverted. Defaults to false. When this property is set true,
+  the validator checks if the input value is NOT among the given list of values.
+- `allowArray`: whether to allow the input value to be an array. When this is true and the input value is an array,
+  every element in the array must be found in the given list of values, or the validation would fail.
+
+
+## [[yii\validators\NumberValidator|integer]] <a name="integer"></a>
+
+```php
+[
+    // checks if "age" is an integer
+    ['age', 'integer'],
+]
+```
+
+This validator checks if the input value is an integer.
+
+- `max`: the upper limit (inclusive) of the value. If not set, it means the validator does not check the upper limit.
+- `min`: the lower limit (inclusive) of the value. If not set, it means the validator does not check the lower limit.
+
+
+## [[yii\validators\RegularExpressionValidator|match]] <a name="match"></a>
+
+```php
+[
+    // checks if "username" starts with a letter and contains only word characters
+    ['username', 'match', 'pattern' => '/^[a-z]\w*$/i']
+]
+```
+
+This validator checks if the input value matches the specified regular expression.
+
+- `pattern`: the regular expression that the input value should match. This property must be set,
+  or an exception will be thrown.
+- `not`: whether to invert the validation result. Defaults to false, meaning the validation succeeds
+   only if the input value matches the pattern. If this is set true, the validation is considered
+   successful only if the input value does NOT match the pattern.
+
+
+## [[yii\validators\NumberValidator|number]] <a name="number"></a>
+
+```php
+[
+    // checks if "salary" is a number
+    ['salary', 'number'],
+]
+```
+
+This validator checks if the input value is a number. It is equivalent to the [double](#double) validator.
+
+- `max`: the upper limit (inclusive) of the value. If not set, it means the validator does not check the upper limit.
+- `min`: the lower limit (inclusive) of the value. If not set, it means the validator does not check the lower limit.
+
+
+## [[yii\validators\RequiredValidator|required]] <a name="required"></a>
+
+```php
+[
+    // checks if both "username" and "password" are not empty
+    [['username', 'password'], 'required'],
+]
+```
+
+This validator checks if the input value is provided and not empty.
+
+- `requiredValue`: the desired value that the input should be. If not set, it means the input should not be empty.
+- `strict`: whether to check data types when validating a value. Defaults to false.
+  When `requiredValue` is not set, if this property is true, the validator will check if the input value is
+  not strictly null; If this property is false, the validator will use a loose rule to determine a value is empty or not.
+  When `requiredValue` is set, the comparison between the input and `requiredValue` will also check data types
+  if this property is true.
+
+> Info: How to determine if a value is empty or not is a separate topic covered
+  in the [Empty Values](input-validation.md#handling-empty-inputs) section.
+
+
+## [[yii\validators\SafeValidator|safe]] <a name="safe"></a>
+
+```php
+[
+    // marks "description" to be a safe attribute
+    ['description', 'safe'],
+]
+```
+
+This validator does not perform data validation. Instead, it is used to mark an attribute to be
+a [safe attribute](structure-models.md#safe-attributes).
+
+
+## [[yii\validators\StringValidator|string]] <a name="string"></a>
+
+```php
+[
+    // checks if "username" is a string whose length is between 4 and 24
+    ['username', 'string', 'length' => [4, 24]],
+]
+```
+
+This validator checks if the input value is a valid string with certain length.
+
+- `length`: specifies the length limit of the input string being validated. This can be specified
+   in one of the following forms:
+     * an integer: the exact length that the string should be of;
+     * an array of one element: the minimum length of the input string (e.g. `[8]`). This will overwrite `min`.
+     * an array of two elements: the minimum and maximum lengths of the input string (e.g. `[8, 128]`).
+     This will overwrite both `min` and `max`.
+- `min`: the minimum length of the input string. If not set, it means no minimum length limit.
+- `max`: the maximum length of the input string. If not set, it means no maximum length limit.
+- `encoding`: the encoding of the input string to be validated. If not set, it will use the application's
+  [[yii\base\Application::charset|charset]] value which defaults to `UTF-8`.
+
+
+## [[yii\validators\FilterValidator|trim]] <a name="trim"></a>
+
+```php
+[
+    // trims the white spaces surrounding "username" and "email"
+    [['username', 'email'], 'trim'],
+]
+```
+
+This validator does not perform data validation. Instead, it will trim the surrounding white spaces around
+the input value. Note that if the input value is an array, it will be ignored by this validator.
+
+
+## [[yii\validators\UniqueValidator|unique]] <a name="unique"></a>
+
+```php
+[
+    // a1 needs to be unique in the column represented by the "a1" attribute
+    ['a1', 'unique'],
+
+    // a1 needs to be unique, but column a2 will be used to check the uniqueness of the a1 value
+    ['a1', 'unique', 'targetAttribute' => 'a2'],
+
+    // a1 and a2 need to be unique together, and they both will receive error message
+    [['a1', 'a2'], 'unique', 'targetAttribute' => ['a1', 'a2']],
+
+    // a1 and a2 need to be unique together, only a1 will receive error message
+    ['a1', 'unique', 'targetAttribute' => ['a1', 'a2']],
+
+    // a1 needs to be unique by checking the uniqueness of both a2 and a3 (using a1 value)
+    ['a1', 'unique', 'targetAttribute' => ['a2', 'a1' => 'a3']],
+]
+```
+
+This validator checks if the input value is unique in a table column. It only works
+with [Active Record](db-active-record.md) model attributes. It supports validation against
+either a single column or multiple columns.
+
+- `targetClass`: the name of the [Active Record](db-active-record.md) class that should be used
+  to look for the input value being validated. If not set, the class of the model currently being validated will be used.
+- `targetAttribute`: the name of the attribute in `targetClass` that should be used to validate the uniqueness
+  of the input value. If not set, it will use the name of the attribute currently being validated.
+  You may use an array to validate the uniqueness of multiple columns at the same time. The array values
+  are the attributes that will be used to validate the uniqueness, while the array keys are the attributes
+  whose values are to be validated. If the key and the value are the same, you can just specify the value.
+- `filter`: additional filter to be applied to the DB query used to check the uniqueness of the input value.
+  This can be a string or an array representing the additional query condition (refer to [[yii\db\Query::where()]]
+  on the format of query condition), or an anonymous function with the signature `function ($query)`, where `$query`
+  is the [[yii\db\Query|Query]] object that you can modify in the function.
+
+
+## [[yii\validators\UrlValidator|url]] <a name="url"></a>
+
+```php
+[
+    // checks if "website" is a valid URL. Prepend "http://" to the "website" attribute
+    // if it does not have a URI scheme
+    ['website', 'url', 'defaultScheme' => 'http'],
+]
+```
+
+This validator checks if the input value is a valid URL.
+
+- `validSchemes`: an array specifying the URI schemes that should be considered valid. Defaults to `['http', 'https']`,
+  meaning both `http` and `https` URLs are considered to be valid.
+- `defaultScheme`: the default URI scheme to be prepended to the input if it does not have the scheme part.
+  Defaults to null, meaning do not modify the input value.
+- `enableIDN`: whether the validator should take into account IDN (internationalized domain names).
+  Defaults to false. Note that in order to use IDN validation you have to install and enable the `intl` PHP
+  extension, otherwise an exception would be thrown.
+
+Internationalization
+====================
+
+> Note: This section is under development.
+
+Internationalization (I18N) refers to the process of designing a software application so that it can be adapted to
+various languages and regions without engineering changes. For Web applications, this is of particular importance
+because the potential users may be worldwide.
+
+Yii offers several tools that help with internationalisation of a website such as message translation and
+number- and date-formatting.
+
+Locale and Language
+-------------------
+
+There are two languages defined in the Yii application: [[yii\base\Application::$sourceLanguage|source language]] and
+[[yii\base\Application::$language|target language]].
+
+The source language is the language in which the original application messages are written directly in the code such as:
+
+```php
+echo \Yii::t('app', 'I am a message!');
+```
+
+The target language is the language that should be used to display the current page, i.e. the language that original messages need
+to be translated to. It is defined in the application configuration like the following:
+
+```php
+return [
+    'id' => 'applicationID',
+    'basePath' => dirname(__DIR__),
+    // ...
+    'language' => 'ru-RU', // <- here!
+    // ...
+]
+```
+
+> **Tip**: The default value for the [[yii\base\Application::$sourceLanguage|source language]] is English and it is
+> recommended to keep this value. The reason is that it's easier to find people translating from
+> English to any language than from non-English to non-English.
+
+You may set the application language at runtime to the language that the user has chosen.
+This has to be done at a point before any output is generated so that it affects all the output correctly.
+Therefor just change the application property to the desired value:
+
+```php
+\Yii::$app->language = 'zh-CN';
+```
+
+The format for the language/locale is `ll-CC` where `ll` is a two- or three-letter lowercase code for a language according to
+[ISO-639](http://www.loc.gov/standards/iso639-2/) and `CC` is the country code according to
+[ISO-3166](http://www.iso.org/iso/en/prods-services/iso3166ma/02iso-3166-code-lists/list-en1.html).
+
+> **Note**: For more information on the concept and syntax of locales, check the
+> [documentation of the ICU project](http://userguide.icu-project.org/locale#TOC-The-Locale-Concept).
+
+Message translation
+-------------------
+
+Message translation is used to translate the messages that are output by an application to different languages
+so that users from different countries can use the application in their native language.
+
+The message translation feature in Yii works simply as finding a
+translation of the message from a source language into a target language.
+To use the message translation feature you wrap your original message strings with a call to the [[Yii::t()]] method.
+The first parameter of this method takes a category which helps to distinguish the source of messages in different parts
+of the application and the second parameter is the message itself.
+
+```php
+echo \Yii::t('app', 'This is a string to translate!');
+```
+
+Yii tries to load an appropriate translation according to the current [[yii\base\Application::$language|application language]]
+from one of the message sources defined in the `i18n` [application component](structure-application-components.md).
+A message source is a set of files or a database that provides translation messages.
+The following configuration example defines a messages source that takes the messages from PHP files:
+
+```php
+'components' => [
+    // ...
+    'i18n' => [
+        'translations' => [
+            'app*' => [
+                'class' => 'yii\i18n\PhpMessageSource',
+                //'basePath' => '@app/messages',
+                //'sourceLanguage' => 'en-US',
+                'fileMap' => [
+                    'app' => 'app.php',
+                    'app/error' => 'error.php',
+                ],
+            ],
+        ],
+    ],
+],
+```
+
+In the above `app*` is a pattern that specifies which categories are handled by the message source. In this case we're
+handling everything that begins with `app`. Message files are located in `@app/messages`, the `messages` directory
+in your application directory. The [[yii\i18n\PhpMessageSource::fileMap|fileMap]] array
+defines which file is to be used for which category.
+Instead of configuring `fileMap` you can rely on the convention which is to use the category name as the file name
+(e.g. category `app/error` will result in the file name `app/error.php` under the [[yii\i18n\PhpMessageSource::basePath|basePath]].
+
+When translating the message for `\Yii::t('app', 'This is a string to translate!')` with the application language being `ru-RU`, Yii
+will first look for a file `@app/messages/ru-RU/app.php` to retrieve the list of available translations.
+If there is no such file under `ru-RU`, it will try `ru` as well before failing.
+
+Beside storing the messages in PHP files (using [[yii\i18n\PhpMessageSource|PhpMessageSource]]), Yii provides two other
+classes:
+
+- [[yii\i18n\GettextMessageSource]] that uses GNU Gettext MO or PO files.
+- [[yii\i18n\DbMessageSource]] that uses a database.
+
+
+### Named placeholders
+
+You can add parameters to a translation message that will be substituted with the corresponding value after translation.
+The format for this is to use curly brackets around the parameter name as you can see in the following example:
+
+```php
+$username = 'Alexander';
+echo \Yii::t('app', 'Hello, {username}!', [
+    'username' => $username,
+]);
+```
+
+Note that the parameter assignment is without the brackets.
+
+### Positional placeholders
+
+```php
+$sum = 42;
+echo \Yii::t('app', 'Balance: {0}', $sum);
+```
+
+> **Tip**: Try to keep the message strings meaningful and avoid using too many positional parameters. Remember that
+> the translator has only the source string, so it should be obvious about what will replace each placeholder.
+
+### Advanced placeholder formatting
+
+In order to use the advanced features you need to install and enable the [intl PHP extension](http://www.php.net/manual/en/intro.intl.php).
+After installing and enabling it you will be able to use the extended syntax for placeholders: either the short form
+`{placeholderName, argumentType}` that uses the default style, or the full form `{placeholderName, argumentType, argumentStyle}`
+that allows you to specify the formatting style.
+
+A complete reference is available at the [ICU website](http://icu-project.org/apiref/icu4c/classMessageFormat.html) but we will show some examples in the following.
+
+#### Numbers
+
+```php
+$sum = 42;
+echo \Yii::t('app', 'Balance: {0, number}', $sum);
+```
+
+You can specify one of the built-in styles (`integer`, `currency`, `percent`):
+
+```php
+$sum = 42;
+echo \Yii::t('app', 'Balance: {0, number, currency}', $sum);
+```
+
+Or specify a custom pattern:
+
+```php
+$sum = 42;
+echo \Yii::t('app', 'Balance: {0, number, ,000,000000}', $sum);
+```
+
+[Formatting reference](http://icu-project.org/apiref/icu4c/classicu_1_1DecimalFormat.html).
+
+#### Dates
+
+```php
+echo \Yii::t('app', 'Today is {0, date}', time());
+```
+
+Built in formats are `short`, `medium`, `long`, and `full`:
+
+```php
+echo \Yii::t('app', 'Today is {0, date, short}', time());
+```
+
+You may also specify a custom pattern:
+
+```php
+echo \Yii::t('app', 'Today is {0, date, yyyy-MM-dd}', time());
+```
+
+[Formatting reference](http://icu-project.org/apiref/icu4c/classicu_1_1SimpleDateFormat.html).
+
+#### Time
+
+```php
+echo \Yii::t('app', 'It is {0, time}', time());
+```
+
+Built in formats are `short`, `medium`, `long`, and `full`:
+
+```php
+echo \Yii::t('app', 'It is {0, time, short}', time());
+```
+
+You may also specify a custom pattern:
+
+```php
+echo \Yii::t('app', 'It is {0, date, HH:mm}', time());
+```
+
+[Formatting reference](http://icu-project.org/apiref/icu4c/classicu_1_1SimpleDateFormat.html).
+
+
+#### Spellout
+
+```php
+echo \Yii::t('app', '{n,number} is spelled as {n, spellout}', ['n' => 42]);
+```
+
+#### Ordinal
+
+```php
+echo \Yii::t('app', 'You are {n, ordinal} visitor here!', ['n' => 42]);
+```
+
+Will produce "You are 42nd visitor here!".
+
+#### Duration
+
+```php
+echo \Yii::t('app', 'You are here for {n, duration} already!', ['n' => 47]);
+```
+
+Will produce "You are here for 47 sec. already!".
+
+#### Plurals
+
+Different languages have different ways to inflect plurals. Yii provides a convenient way for translating messages in
+different plural forms that works well even for very complex rules. Instead of dealing with the inflection rules directly,
+it is sufficient to provide the translation of inflected words in certain situations only.
+
+```php
+echo \Yii::t('app', 'There {n, plural, =0{are no cats} =1{is one cat} other{are # cats}}!', ['n' => $n]);
+```
+
+Will give us
+
+- "There are no cats!" for `$n = 0`,
+- "There is one cat!" for `$n = 1`,
+- and "There are 42 cats!" for `$n = 42`.
+
+In the plural rule arguments above, `=0` means exactly zero, `=1` stands for exactly one, and `other` is for any other number.
+`#` is replaced with the value of `n`. It's not that simple for languages other than English. Here's an example
+for Russian:
+
+```
+Здесь {n, plural, =0{котов нет} =1{есть один кот} one{# кот} few{# кота} many{# котов} other{# кота}}!
+```
+
+In the above it's worth mentioning that `=1` matches exactly `n = 1` while `one` matches `21` or `101`.
+
+Note, that you can not use the Russian example in `Yii::t()` directly if your
+[[yii\base\Application::$sourceLanguage|source language]] isn't set to `ru-RU`. This however is not recommended, instead such
+strings should go into message files or message database (in case DB source is used). Yii uses the plural rules of the
+translated language strings and is falling back to the plural rules of the source language if the translation isn't available.
+
+To learn which inflection forms you should specify for your language, you can refeer to the
+[rules reference at unicode.org](http://unicode.org/repos/cldr-tmp/trunk/diff/supplemental/language_plural_rules.html).
+
+#### Selections
+
+You can select phrases based on keywords. The pattern in this case specifies how to map keywords to phrases and
+provides a default phrase.
+
+```php
+echo \Yii::t('app', '{name} is a {gender} and {gender, select, female{she} male{he} other{it}} loves Yii!', [
+    'name' => 'Snoopy',
+    'gender' => 'dog',
+]);
+```
+
+Will produce "Snoopy is a dog and it loves Yii!".
+
+In the expression above, `female` and `male` are possible values, while `other` handles values that do not match. A string inside
+the brackets is a sub-expression, so it could be a plain string or a string with nested placeholders in it.
+
+### Specifying default translation
+
+You can specify default translations that will be used as a fallback for categories that don't match any other translation.
+This translation should be marked with `*`. In order to do it add the following to the application config:
+
+```php
+//configure i18n component
+
+'i18n' => [
+    'translations' => [
+        '*' => [
+            'class' => 'yii\i18n\PhpMessageSource'
+        ],
+    ],
+],
+```
+
+Now you can use categories without configuring each one, which is similar to Yii 1.1 behavior.
+Messages for the category will be loaded from a file under the default translation `basePath` that is `@app/messages`:
+
+```php
+echo Yii::t('not_specified_category', 'message from unspecified category');
+```
+
+The message will be loaded from `@app/messages/<LanguageCode>/not_specified_category.php`.
+
+### Translating module messages
+
+If you want to translate the messages for a module and avoid using a single translation file for all the messages, you can do it like the following:
+
+```php
+<?php
+
+namespace app\modules\users;
+
+use Yii;
+
+class Module extends \yii\base\Module
+{
+    public $controllerNamespace = 'app\modules\users\controllers';
+
+    public function init()
+    {
+        parent::init();
+        $this->registerTranslations();
+    }
+
+    public function registerTranslations()
+    {
+        Yii::$app->i18n->translations['modules/users/*'] = [
+            'class' => 'yii\i18n\PhpMessageSource',
+            'sourceLanguage' => 'en-US',
+            'basePath' => '@app/modules/users/messages',
+            'fileMap' => [
+                'modules/users/validation' => 'validation.php',
+                'modules/users/form' => 'form.php',
+                ...
+            ],
+        ];
+    }
+
+    public static function t($category, $message, $params = [], $language = null)
+    {
+        return Yii::t('modules/users/' . $category, $message, $params, $language);
+    }
+
+}
+```
+
+In the example above we are using wildcard for matching and then filtering each category per needed file. Instead of using `fileMap`, you can simply
+use the convention of the category mapping to the same named file.
+Now you can use `Module::t('validation', 'your custom validation message')` or `Module::t('form', 'some form label')` directly.
+
+### Translating widgets messages
+
+The same rule as applied for Modules above can be applied for widgets too, for example:
+
+```php
+<?php
+
+namespace app\widgets\menu;
+
+use yii\base\Widget;
+use Yii;
+
+class Menu extends Widget
+{
+
+    public function init()
+    {
+        parent::init();
+        $this->registerTranslations();
+    }
+
+    public function registerTranslations()
+    {
+        $i18n = Yii::$app->i18n;
+        $i18n->translations['widgets/menu/*'] = [
+            'class' => 'yii\i18n\PhpMessageSource',
+            'sourceLanguage' => 'en-US',
+            'basePath' => '@app/widgets/menu/messages',
+            'fileMap' => [
+                'widgets/menu/messages' => 'messages.php',
+            ],
+        ];
+    }
+
+    public function run()
+    {
+        echo $this->render('index');
+    }
+
+    public static function t($category, $message, $params = [], $language = null)
+    {
+        return Yii::t('widgets/menu/' . $category, $message, $params, $language);
+    }
+
+}
+```
+
+Instead of using `fileMap` you can simply use the convention of the category mapping to the same named file.
+Now you can use `Menu::t('messages', 'new messages {messages}', ['{messages}' => 10])` directly.
+
+> **Note**: For widgets you also can use i18n views, with the same rules as for controllers being applied to them too.
+
+
+### Translating framework messages
+
+Yii comes with the default translation messages for validation errors and some other strings. These messages are all
+in the category `yii`. Sometimes you want to correct the default framework message translation for your application.
+In order to do so, configure the `i18n` [application component](structure-application-components.md) like the following:
+
+```php
+'i18n' => [
+    'translations' => [
+        'yii' => [
+            'class' => 'yii\i18n\PhpMessageSource',
+            'sourceLanguage' => 'en-US',
+            'basePath' => '@app/messages'
+        ],
+    ],
+],
+```
+
+Now you can place your adjusted translations to `@app/messages/<language>/yii.php`.
+
+### Handling missing translations
+
+Even if the translation is missing from the source, Yii will display the requested message content. Such behavior is very convenient
+in case your raw message is a valid verbose text. However, sometimes it is not enough.
+You may need to perform some custom processing of the situation, when the requested translation is missing from the source.
+This can be achieved using the [[yii\i18n\MessageSource::EVENT_MISSING_TRANSLATION|missingTranslation]]-event of [[yii\i18n\MessageSource]].
+
+For example, let us mark all the missing translations with something notable so that they can be easily found at the page.
+First we need to setup an event handler. This can be done in the application configuration:
+
+```php
+'components' => [
+    // ...
+    'i18n' => [
+        'translations' => [
+            'app*' => [
+                'class' => 'yii\i18n\PhpMessageSource',
+                'fileMap' => [
+                    'app' => 'app.php',
+                    'app/error' => 'error.php',
+                ],
+                'on missingTranslation' => ['app\components\TranslationEventHandler', 'handleMissingTranslation']
+            ],
+        ],
+    ],
+],
+```
+
+Now we need to implement our own event handler:
+
+```php
+<?php
+
+namespace app\components;
+
+use yii\i18n\MissingTranslationEvent;
+
+class TranslationEventHandler
+{
+    public static function handleMissingTranslation(MissingTranslationEvent $event) {
+        $event->translatedMessage = "@MISSING: {$event->category}.{$event->message} FOR LANGUAGE {$event->language} @";
+    }
+}
+```
+
+If [[yii\i18n\MissingTranslationEvent::translatedMessage]] is set by the event handler it will be displayed as the translation result.
+
+> Note: each message source handles its missing translations separately. If you are using several message sources
+> and wish them to treat the missing translations in the same way, you should assign the corresponding event handler to each of them.
+
+
+Views
+-----
+
+Instead of translating messages as described in the last section,
+you can also use `i18n` in your views to provide support for different languages. For example, if you have a view `views/site/index.php` and
+you want to create a special version for the Russian language, you create a `ru-RU` folder under the view path of the current controller/widget and
+put the file for the Russian language as `views/site/ru-RU/index.php`. Yii will then load the file for the current language if it exists
+and fall back to the original view file if none was found.
+
+> **Note**: If language is specified as `en-US` and there are no corresponding views, Yii will try views under `en`
+> before using original ones.
+
+
+Formatting Number and Date values
+---------------------------------
+
+See the [data formatter section](output-formatter.md) for details.
+
+
+Setting up your PHP environment <a name="setup-environment"></a>
+-------------------------------
+
+Yii uses the [PHP intl extension](http://php.net/manual/en/book.intl.php) to provide most of its internationalization features
+such as the number and date formatting of the [[yii\i18n\Formatter]] class and the message formatting using [[yii\i18n\MessageFormatter]].
+Both classes provides a fallback implementation that provides basic functionality in case `intl` is not installed.
+This fallback implementation however only works well for sites in English language and even there can not provide the
+rich set of features that is available with the PHP intl extension, so its installation is highly recommended.
+
+The [PHP intl extension](http://php.net/manual/en/book.intl.php) is based on the [ICU library](http://site.icu-project.org/) which
+provides the knowledge and formatting rules for all the different locales. According to this fact the formatting of dates and numbers
+and also the supported syntax available for message formatting differs between different versions of the ICU library that is compiled with
+you PHP binary.
+
+To ensure your website works with the same output in all environments it is recommended to install the PHP intl extension
+in all environments and verify that the version of the ICU library compiled with PHP is the same.
+
+To find out which version of ICU is used by PHP you can run the following script, which will give you the PHP and ICU version used.
+
+```php
+<?php
+echo "PHP: " . PHP_VERSION . "\n";
+echo "ICU: " . INTL_ICU_VERSION . "\n";
+```
+
+We recommend an ICU version greater or equal to version ICU 49 to be able to use all the features described in this document.
+One major feature that is missing in Versions below 49 is the `#` placeholder in plural rules.
+See <http://site.icu-project.org/download> for a list of available ICU versions. Note that the version numbering has changed after the
+4.8 release so that the first digits are now merged: the sequence is ICU 4.8, ICU 49, ICU 50.
+
+Additionally the information in the time zone database shipped with the ICU library may be outdated. Please refer
+to the [ICU manual](http://userguide.icu-project.org/datetime/timezone#TOC-Updating-the-Time-Zone-Data) for details
+on updating the time zone database. While for output formatting the ICU timezone database is used, the time zone database
+used by PHP may be relevant too. You can update it by installing the latest version of the [pecl package `timezonedb`](http://pecl.php.net/package/timezonedb).
+Mailing
+=======
+
+> Note: This section is under development.
+
+Yii supports composition and sending of the email messages. However, the framework core provides
+only the content composition functionality and basic interface. Actual mail sending mechanism should
+be provided by the extension, because different projects may require its different implementation and
+it usually depends on the external services and libraries.
+
+For the most common cases you can use [yii2-swiftmailer](https://github.com/yiisoft/yii2/tree/master/extensions/swiftmailer) official extension.
+
+
+Configuration
+-------------
+
+Mail component configuration depends on the extension you have chosen.
+In general your application configuration should look like:
+
+```php
+return [
+    //....
+    'components' => [
+        'mailer' => [
+            'class' => 'yii\swiftmailer\Mailer',
+        ],
+    ],
+];
+```
+
+
+Basic usage
+-----------
+
+Once the 'mailer' component is configured, you can use the following code to send an email message:
+
+```php
+Yii::$app->mailer->compose()
+    ->setFrom('from@domain.com')
+    ->setTo('to@domain.com')
+    ->setSubject('Message subject')
+    ->setTextBody('Plain text content')
+    ->setHtmlBody('<b>HTML content</b>')
+    ->send();
+```
+
+In the above example the method `compose()` creates an instance of the mail message, which then is populated and sent.
+You may put more complex logic in this process if needed:
+
+```php
+$message = Yii::$app->mailer->compose();
+if (Yii::$app->user->isGuest) {
+    $message->setFrom('from@domain.com')
+} else {
+    $message->setFrom(Yii::$app->user->identity->email)
+}
+$message->setTo(Yii::$app->params['adminEmail'])
+    ->setSubject('Message subject')
+    ->setTextBody('Plain text content')
+    ->send();
+```
+
+> Note: each 'mailer' extension comes in 2 major classes: 'Mailer' and 'Message'. 'Mailer' always knows
+  the class name and specific of the 'Message'. Do not attempt to instantiate 'Message' object directly -
+  always use `compose()` method for it.
+
+You may also send several messages at once:
+
+```php
+$messages = [];
+foreach ($users as $user) {
+    $messages[] = Yii::$app->mailer->compose()
+        // ...
+        ->setTo($user->email);
+}
+Yii::$app->mailer->sendMultiple($messages);
+```
+
+Some particular mail extensions may benefit from this approach, using single network message etc.
+
+
+Composing mail content
+----------------------
+
+Yii allows composition of the actual mail messages content via special view files.
+By default these files should be located at '@app/mail' path.
+
+Example mail view file content:
+
+```php
+<?php
+use yii\helpers\Html;
+use yii\helpers\Url;
+
+
+/* @var $this \yii\web\View view component instance */
+/* @var $message \yii\mail\BaseMessage instance of newly created mail message */
+
+?>
+<h2>This message allows you to visit our site home page by one click</h2>
+<?= Html::a('Go to home page', Url::home('http')) ?>
+```
+
+In order to compose message content via view file simply pass view name to the `compose()` method:
+
+```php
+Yii::$app->mailer->compose('home-link') // a view rendering result becomes the message body here
+    ->setFrom('from@domain.com')
+    ->setTo('to@domain.com')
+    ->setSubject('Message subject')
+    ->send();
+```
+
+You may pass additional view parameters to `compose()` method, which will be available inside the view files:
+
+```php
+Yii::$app->mailer->compose('greetings', [
+    'user' => Yii::$app->user->identity,
+    'advertisement' => $adContent,
+]);
+```
+
+You can specify different view files for HTML and plain text message contents:
+
+```php
+Yii::$app->mailer->compose([
+    'html' => 'contact-html',
+    'text' => 'contact-text',
+]);
+```
+
+If you specify view name as a scalar string, its rendering result will be used as HTML body, while
+plain text body will be composed by removing all HTML entities from HTML one.
+
+View rendering result can be wrapped into the layout, which an be setup using [[yii\mail\BaseMailer::htmlLayout]]
+and [[yii\mail\BaseMailer::textLayout]]. It will work the same way like layouts in regular web application.
+Layout can be used to setup mail CSS styles or other shared content:
+
+```php
+<?php
+use yii\helpers\Html;
+
+/* @var $this \yii\web\View view component instance */
+/* @var $message \yii\mail\MessageInterface the message being composed */
+/* @var $content string main view render result */
+?>
+<?php $this->beginPage() ?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=<?= Yii::$app->charset ?>" />
+    <style type="text/css">
+        .heading {...}
+        .list {...}
+        .footer {...}
+    </style>
+    <?php $this->head() ?>
+</head>
+<body>
+    <?php $this->beginBody() ?>
+    <?= $content ?>
+    <div class="footer">With kind regards, <?= Yii::$app->name ?> team</div>
+    <?php $this->endBody() ?>
+</body>
+</html>
+<?php $this->endPage() ?>
+```
+
+
+File attachment
+---------------
+
+You can add attachments to message using methods `attach()` and `attachContent()`:
+
+```php
+$message = Yii::$app->mailer->compose();
+
+// Attach file from local file system:
+$message->attach('/path/to/source/file.pdf');
+
+// Create attachment on-the-fly
+$message->attachContent('Attachment content', ['fileName' => 'attach.txt', 'contentType' => 'text/plain']);
+```
+
+
+Embedding images
+----------------
+
+You can embed images into the message content using `embed()` method. This method returns the attachment id,
+which should be then used at 'img' tag.
+This method is easy to use when composing message content via view file:
+
+```php
+Yii::$app->mailer->compose('embed-email', ['imageFileName' => '/path/to/image.jpg'])
+    // ...
+    ->send();
+```
+
+Then inside the view file you can use the following code:
+
+```php
+<img src="<?= $message->embed($imageFileName); ?>">
+```
+
+
+Testing and debugging
+---------------------
+
+A developer often has to check, what actual emails are sent by the application, what was their content and so on.
+Such ability is granted by Yii via `yii\mail\BaseMailer::useFileTransport`. If enabled, this option enforces
+saving mail message data into the local files instead of regular sending. These files will be saved under
+`yii\mail\BaseMailer::fileTransportPath`, which is '@runtime/mail' by default.
+
+> Note: you can either save the messages to the files or send them to the actual recipients, but can not do both simultaneously.
+
+A mail message file can be opened by a regular text file editor, so you can browse the actual message headers, content and so on.
+This mechanism may prove itself, while debugging application or running unit test.
+
+> Note: the mail message file content is composed via `\yii\mail\MessageInterface::toString()`, so it depends on the actual
+  mail extension you are using in your application.
+
+
+Creating your own mail solution
+-------------------------------
+
+In order to create your own custom mail solution, you need to create 2 classes: one for the 'Mailer' and
+another one for the 'Message'.
+You can use `yii\mail\BaseMailer` and `yii\mail\BaseMessage` as the base classes for your solution. These classes
+already contain the basic logic, which is described in this guide. However, their usage is not mandatory, it is enough
+to implement `yii\mail\MailerInterface` and `yii\mail\MessageInterface` interfaces.
+Then you need to implement all the abstract methods to build your solution.
+Performance Tuning
+==================
+
+> Note: This section is under development.
+
+The performance of your web application is based upon two parts. First is the framework performance
+and the second is the application itself. Yii has a pretty low performance impact
+on your application out of the box and can be fine-tuned further for production
+environment. As for the application, we'll provide some of the best practices
+along with examples on how to apply them to Yii.
+
+Preparing environment
+---------------------
+
+A well configured environment to run PHP application really matters. In order to get maximum performance:
+
+- Always use the latest stable PHP version. Each major release brings significant performance improvements and reduced
+  memory usage.
+- Use [APC](http://ru2.php.net/apc) for PHP 5.4 and less or [Opcache](http://php.net/opcache) for PHP 5.5 and more. It
+  gives a very good performance boost.
+
+Preparing framework for production
+----------------------------------
+
+### Disabling Debug Mode
+
+First thing you should do before deploying your application to production environment
+is to disable debug mode. A Yii application runs in debug mode if the constant
+`YII_DEBUG` is defined as `true` in `index.php`.
+So, in order to disable debug mode, the following should be in your `index.php`:
+
+```php
+defined('YII_DEBUG') or define('YII_DEBUG', false);
+```
+
+Debug mode is very useful during development stage, but it would impact performance
+because some components cause extra burden in debug mode. For example, the message
+logger may record additional debug information for every message being logged.
+
+### Enabling PHP opcode cache
+
+Enabling the PHP opcode cache improves any PHP application performance and lowers
+memory usage significantly. Yii is no exception. It was tested with both
+[PHP 5.5 OPcache](http://php.net/manual/en/book.opcache.php) and
+[APC PHP extension](http://php.net/manual/en/book.apc.php). Both cache
+optimize PHP intermediate code and avoid the time spent in parsing PHP
+scripts for every incoming request.
+
+### Turning on ActiveRecord database schema caching
+
+If the application is using Active Record, we should turn on the schema caching
+to save the time of parsing database schema. This can be done by setting the
+`Connection::enableSchemaCache` property to be `true` via application configuration
+`config/web.php`:
+
+```php
+return [
+    // ...
+    'components' => [
+        // ...
+        'db' => [
+            'class' => 'yii\db\Connection',
+            'dsn' => 'mysql:host=localhost;dbname=mydatabase',
+            'username' => 'root',
+            'password' => '',
+            'enableSchemaCache' => true,
+
+            // Duration of schema cache.
+            // 'schemaCacheDuration' => 3600,
+
+            // Name of the cache component used. Default is 'cache'.
+            //'schemaCache' => 'cache',
+        ],
+        'cache' => [
+            'class' => 'yii\caching\FileCache',
+        ],
+    ],
+];
+```
+
+Note that the `cache` [application component](structure-application-components.md) should be configured.
+
+### Combining and Minimizing Assets
+
+It is possible to combine and minimize assets, typically JavaScript and CSS, in order to slightly improve page load
+time and therefore deliver better experience for end user of your application.
+
+In order to learn how it can be achieved, refer to [assets](structure-assets.md) guide section.
+
+### Using better storage for sessions
+
+By default PHP uses files to handle sessions. It is OK for development and
+small projects. But when it comes to handling concurrent requests, it's better to
+switch to another storage such as database. You can do so by configuring your
+application via `config/web.php`:
+
+```php
+return [
+    // ...
+    'components' => [
+        'session' => [
+            'class' => 'yii\web\DbSession',
+
+            // Set the following if you want to use DB component other than
+            // default 'db'.
+            // 'db' => 'mydb',
+
+            // To override default session table, set the following
+            // 'sessionTable' => 'my_session',
+        ],
+    ],
+];
+```
+
+You can use `CacheSession` to store sessions using cache. Note that some
+cache storage such as memcached has no guarantee that session data will not
+be lost, and it would lead to unexpected logouts.
+
+If you have [Redis](http://redis.io/) on your server, it's highly recommended as session storage.
+
+Improving application
+---------------------
+
+### Using Serverside Caching Techniques
+
+As described in the Caching section, Yii provides several caching solutions that
+may improve the performance of a Web application significantly. If the generation
+of some data takes long time, we can use the data caching approach to reduce the
+data generation frequency; If a portion of page remains relatively static, we
+can use the fragment caching approach to reduce its rendering frequency;
+If a whole page remains relative static, we can use the page caching approach to
+save the rendering cost for the whole page.
+
+
+### Leveraging HTTP caching to save processing time and bandwidth
+
+Leveraging HTTP caching saves both processing time, bandwidth and resources significantly. It can be implemented by
+sending either `ETag` or `Last-Modified` header in your application response. If browser is implemented according to
+HTTP specification (most browsers are), content will be fetched only if it is different from what it was prevously.
+
+Forming proper headers is time consuming task so Yii provides a shortcut in form of controller filter
+[[yii\filters\HttpCache]]. Using it is very easy. In a controller you need to implement `behaviors` method like
+the following:
+
+```php
+public function behaviors()
+{
+    return [
+        'httpCache' => [
+            'class' => \yii\filters\HttpCache::className(),
+            'only' => ['list'],
+            'lastModified' => function ($action, $params) {
+                $q = new Query();
+                return strtotime($q->from('users')->max('updated_timestamp'));
+            },
+            // 'etagSeed' => function ($action, $params) {
+                // return // generate etag seed here
+            //}
+        ],
+    ];
+}
+```
+
+In the code above one can use either `etagSeed` or `lastModified`. Implementing both isn't necessary. The goal is to
+determine if content was modified in a way that is cheaper than fetching and rendering that content. `lastModified`
+should return unix timestamp of the last content modification while `etagSeed` should return a string that is then
+used to generate `ETag` header value.
+
+
+### Database Optimization
+
+Fetching data from database is often the main performance bottleneck in
+a Web application.
+Although using [caching](caching.md#Query-Caching) may alleviate the performance hit,
+it does not fully solve the problem. When the database contains enormous data
+and the cached data is invalid, fetching the latest data could be prohibitively
+expensive without proper database and query design.
+
+Design index wisely in a database. Indexing can make SELECT queries much faster,
+but it may slow down INSERT, UPDATE or DELETE queries.
+
+For complex queries, it is recommended to create a database view for it instead
+of issuing the queries inside the PHP code and asking DBMS to parse them repetitively.
+
+Do not overuse Active Record. Although Active Record is good at modeling data
+in an OOP fashion, it actually degrades performance due to the fact that it needs
+to create one or several objects to represent each row of query result. For data
+intensive applications, using DAO or database APIs at lower level could be
+a better choice.
+
+Last but not least, use `LIMIT` in your `SELECT` queries. This avoids fetching
+overwhelming data from database and exhausting the memory allocated to PHP.
+
+### Using asArray
+
+A good way to save memory and processing time on read-only pages is to use
+ActiveRecord's `asArray` method.
+
+```php
+class PostController extends Controller
+{
+    public function actionIndex()
+    {
+        $posts = Post::find()->orderBy('id DESC')->limit(100)->asArray()->all();
+        return $this->render('index', ['posts' => $posts]);
+    }
+}
+```
+
+In the view you should access fields of each individual record from `$posts` as array:
+
+```php
+foreach ($posts as $post) {
+    echo $post['title'] . "<br>";
+}
+```
+
+Note that you can use array notation even if `asArray` wasn't specified and you're
+working with AR objects.
+
+### Processing data in background
+
+In order to respond to user requests faster you can process heavy parts of the
+request later if there's no need for immediate response.
+
+There are two common ways to achieve it: cron job processing and specialized queues.
+
+In the first case we need to save the data that we want to process later to a persistent storage
+such as database. A [console command](tutorial-console.md) that is run regularly via cron job queries
+database and processes data if there's any.
+
+The solution is OK for most cases but has one significant drawback. We aren't aware if there's data to
+process before we query database, so we're either querying database quite often or have a slight delay
+between each data processing.
+
+This issue could be solved by queue and job servers such RabbitMQ, ActiveMQ, Amazon SQS and more.
+In this case instead of writing data to persistent storage you're queueing it via APIs provided
+by queue or job server. Processing is often put into job handler class. Job from the queue is executed
+right after all jobs before it are done.
+
+### If nothing helps
+
+If nothing helps, never assume what may fix performance problem. Always profile your code instead before changing
+anything. The following tools may be helpful:
+
+- [Yii debug toolbar and debugger](tool-debugger.md)
+- [XDebug profiler](http://xdebug.org/docs/profiler)
+- [XHProf](http://www.php.net/manual/en/book.xhprof.php)
+Shared Hosting Environment
+==========================
+
+Shared hosting environments are often quite limited about configuration and directory structure. Still in most cases
+you can run Yii 2.0 on these.
+
+Deploying basic application
+---------------------------
+
+Since there's typically only one webroot it is recommended to use basic application template. Refer to
+[Installing Yii chapter](start-installation.md) and install application template locally.
+
+### Add extras for webserver <a name="add-extras-for-webserver"></a>
+
+If webserver used is Apache you'll need to add `.htaccess` file with the following content to `web`
+(where `index.php` is):
+
+```
+Options +FollowSymLinks
+IndexIgnore */*
+
+RewriteEngine on
+
+# if a directory or a file exists, use it directly
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# otherwise forward it to index.php
+RewriteRule . index.php
+```
+
+In case of nginx you should not need any extra config files.
+
+### Renaming webroot <a name="renaming-webroot"></a>
+
+If after connecting to your shared hosting via FTP or by other means you're seeing something like the following, you're
+most probably lucky.
+ 
+```
+config
+logs
+www
+```
+
+In the above `www` is webserver directory root (i.e. webroot). It could be named differently. Common names are: `www`,
+`htdocs`, `public_html`. Since we have webroot in our basic application template named `web` we need to rename it to
+whatever hosting webroot is before uploading.
+
+### FTP root directory is writeable
+
+If you can write to the root level directory i.e. where `config`, `logs` and `www` are, just upload `assets`, `commands`
+etc. as is.
+
+### Check requirements
+
+In order to run Yii hosting should meet its requirements. The very minimum requirement is PHP 5.4. In order to check
+the rest copy `requirements.php` from root directory into webroot directory and run it via browser using
+`http://example.com/requirements.php` URL. Don't forget to delete the file afterwards.
+
+
+Deploying advanced application
+------------------------------
+
+Deploying advanced application to shared hosting is a bit trickier than doing it with basic application because it has
+two webroots which shared hosting typically donesn't have. Because of that structure could be adjusted a bit.
+
+### Move entry scripts into single webroot
+
+First of all we need a webroot directory. Name it the way it matches your hosting webroot as described in
+[Renaming webroot](#renaming-webroot) above. Then create the following structure:
+
+```
+www
+    admin
+backend
+common
+console
+environments
+frontend
+...
+```
+
+`www` will be our frontend directory so move contents of `frontend/web` into it. Do the same with `backend/web` moving
+its contents into `www/admin`. In each case you need to adjust paths in `index.php` and `index-test.php`.
+
+### Separate sessions and cookies
+
+Originally backend and frontend are intended to run at different domains. When we're moving it all to the same domain it
+is starting to share the same cookies creating a clash. It order to fix it adjust backend application config
+`backend/config/main.php` like the following:
+
+```php
+'components' => [
+    'request' => [
+        'csrfParam' => '_backendCSRF',
+        'csrfCookie' => [
+            'httpOnly' => true,
+            'path' => '/admin',
+        ],
+    ],
+    'user' => [
+        'identityCookie' => [
+            'name' => '_backendIdentity',
+            'path' => '/admin',
+            'httpOnly' => true,
+        ],
+    ],
+    'session' => [
+        'name' => 'BACKENDSESSID',
+        'cookieParams' => [
+            'path' => '/admin',
+        ],
+    ],
+],
+```
+Using template engines
+======================
+
+> Note: This section is under development.
+
+By default, Yii uses PHP as its template language, but you can configure Yii to support other rendering engines, such as
+[Twig](http://twig.sensiolabs.org/) or [Smarty](http://www.smarty.net/).
+
+The `view` component is responsible for rendering views. You can add a custom template engine by reconfiguring this
+component's behavior:
+
+```php
+[
+    'components' => [
+        'view' => [
+            'class' => 'yii\web\View',
+            'renderers' => [
+                'tpl' => [
+                    'class' => 'yii\smarty\ViewRenderer',
+                    //'cachePath' => '@runtime/Smarty/cache',
+                ],
+                'twig' => [
+                    'class' => 'yii\twig\ViewRenderer',
+                    'cachePath' => '@runtime/Twig/cache',
+                    // Array of twig options:
+                    'options' => [
+                        'auto_reload' => true,
+                    ],
+                    'globals' => ['html' => '\yii\helpers\Html'],
+                    'uses' => ['yii\bootstrap'],
+                ],
+                // ...
+            ],
+        ],
+    ],
+]
+```
+
+In the code above, both Smarty and Twig are configured to be useable by the view files. But in order to get these extensions into your project, you need to also modify
+your `composer.json` file to include them, too:
+
+```
+"yiisoft/yii2-smarty": "*",
+"yiisoft/yii2-twig": "*",
+```
+That code would be added to the `require` section of `composer.json`. After making that change and saving the file, you can install the extensions by running `composer update --prefer-dist` in the command-line.
+
+Twig
+----
+
+To use Twig, you need to create templates in files that have the `.twig` extension (or use another file extension but
+configure the component accordingly). Unlike standard view files, when using Twig you must include the extension
+in your `$this->render()` controller call:
+
+```php
+return $this->render('renderer.twig', ['username' => 'Alex']);
+```
+
+### Template syntax
+
+The best resource to learn Twig basics is its official documentation you can find at
+[twig.sensiolabs.org](http://twig.sensiolabs.org/documentation). Additionally there are Yii-specific syntax extensions
+described below.
+
+#### Method and function calls
+
+If you need result you can call a method or a function using the following syntax:
+
+```
+{% set result = my_function({'a' : 'b'}) %}
+{% set result = myObject.my_function({'a' : 'b'}) %}
+```
+
+If you need to echo result instead of assigning it to a variable:
+
+```
+{{ my_function({'a' : 'b'}) }}
+{{ myObject.my_function({'a' : 'b'}) }}
+```
+
+In case you don't need result you shoud use `void` wrapper:
+
+```
+{{ void(my_function({'a' : 'b'})) }}
+{{ void(myObject.my_function({'a' : 'b'})) }}
+```
+
+#### Setting object properties
+
+There's a special function called `set` that allows you to set property of an object. For example, the following
+in the template will change page title:
+
+```
+{{ set(this, 'title', 'New title') }}
+```
+
+#### Importing namespaces and classes
+
+You can import additional classes and namespaces right in the template:
+
+```
+Namespace import:
+{{ use('/app/widgets') }}
+
+Class import:
+{{ use('/yii/widgets/ActiveForm') }}
+
+Aliased class import:
+{{ use({'alias' : '/app/widgets/MyWidget'}) }}
+```
+
+#### Referencing other templates
+
+There are two ways of referencing templates in `include` and `extends` statements:
+
+```
+{% include "comment.twig" %}
+{% extends "post.twig" %}
+
+{% include "@app/views/snippets/avatar.twig" %}
+{% extends "@app/views/layouts/2columns.twig" %}
+```
+
+In the first case the view will be searched relatively to the current template path. For `comment.twig` and `post.twig`
+that means these will be searched in the same directory as the currently rendered template.
+
+In the second case we're using path aliases. All the Yii aliases such as `@app` are available by default.
+
+#### Widgets
+
+Extension helps using widgets in convenient way converting their syntax to function calls:
+
+```
+{{ use('yii/bootstrap') }}
+{{ nav_bar_begin({
+    'brandLabel': 'My Company',
+}) }}
+    {{ nav_widget({
+        'options': {
+            'class': 'navbar-nav navbar-right',
+        },
+        'items': [{
+            'label': 'Home',
+            'url': '/site/index',
+        }]
+    }) }}
+{{ nav_bar_end() }}
+```
+
+In the template above `nav_bar_begin`, `nav_bar_end` or `nav_widget` consists of two parts. First part is widget name
+coverted to lowercase and underscores: `NavBar` becomes `nav_bar`, `Nav` becomes `nav`. `_begin`, `_end` and `_widget`
+are the same as `::begin()`, `::end()` and `::widget()` calls of a widget.
+
+One could also use more generic `widget_end()` that executes `Widget::end()`.
+
+#### Assets
+
+Assets could be registered the following way:
+
+```
+{{ use('yii/web/JqueryAsset') }}
+{{ register_jquery_asset() }}
+```
+
+In the call above `register` identifies that we're working with assets while `jquery_asset` translates to `JqueryAsset`
+class that we've already imported with `use`.
+
+#### Forms
+
+You can build forms the following way:
+
+```
+{{ use('yii/widgets/ActiveForm') }}
+{% set form = active_form_begin({
+    'id' : 'login-form',
+    'options' : {'class' : 'form-horizontal'},
+}) %}
+    {{ form.field(model, 'username') | raw }}
+    {{ form.field(model, 'password').passwordInput() | raw }}
+
+    <div class="form-group">
+        <input type="submit" value="Login" class="btn btn-primary" />
+    </div>
+{{ active_form_end() }}
+```
+
+
+#### URLs
+
+There are two functions you can use for building URLs:
+
+```php
+<a href="{{ path('blog/view', {'alias' : post.alias}) }}">{{ post.title }}</a>
+<a href="{{ url('blog/view', {'alias' : post.alias}) }}">{{ post.title }}</a>
+```
+
+`path` generates relative URL while `url` generates absolute one. Internally both are using [[\yii\helpers\Url]].
+
+#### Additional variables
+
+Within Twig templates the following variables are always defined:
+
+- `app`, which equates to `\Yii::$app`
+- `this`, which equates to the current `View` object
+
+### Additional configuration
+
+Yii Twig extension allows you to define your own syntax and bring regular helper classes into templates. Let's review
+configuration options.
+
+#### Globals
+
+You can add global helpers or values via the application configuration's `globals` variable. You can define both Yii
+helpers and your own variables there:
+
+```php
+'globals' => [
+    'html' => '\yii\helpers\Html',
+    'name' => 'Carsten',
+    'GridView' => '\yii\grid\GridView',
+],
+```
+
+Once configured, in your template you can use the globals in the following way:
+
+```
+Hello, {{name}}! {{ html.a('Please login', 'site/login') | raw }}.
+
+{{ GridView.widget({'dataProvider' : provider}) | raw }}
+```
+
+#### Functions
+
+You can define additional functions like the following:
+
+```php
+'functions' => [
+    'rot13' => 'str_rot13',
+    'truncate' => '\yii\helpers\StringHelper::truncate',
+],
+```
+
+In template they could be used like the following:
+
+```
+`{{ rot13('test') }}`
+`{{ truncate(post.text, 100) }}`
+```
+
+#### Filters
+
+Additional filters may be added via the application configuration's `filters` option:
+
+```php
+'filters' => [
+    'jsonEncode' => '\yii\helpers\Json::encode',
+],
+```
+
+Then in the template you can apply filter using the following syntax:
+
+```
+{{ model|jsonEncode }}
+```
+
+
+Smarty
+------
+
+To use Smarty, you need to create templates in files that have the `.tpl` extension (or use another file extension but
+configure the component accordingly). Unlike standard view files, when using Smarty you must include the extension in
+your `$this->render()` or `$this->renderPartial()` controller calls:
+
+```php
+return $this->render('renderer.tpl', ['username' => 'Alex']);
+```
+
+### Template syntax
+
+The best resource to learn Smarty template syntax is its official documentation you can find at
+[www.smarty.net](http://www.smarty.net/docs/en/). Additionally there are Yii-specific syntax extensions
+described below.
+
+#### Setting object properties
+
+There's a special function called `set` that allows you to set common properties of the view and controller. Currently
+available properties are `title`, `theme` and `layout`:
+
+```
+{set title="My Page"}
+{set theme="frontend"}
+{set layout="main.tpl"}
+```
+
+For title there's dedicated block as well:
+
+```
+{title}My Page{/title}
+```
+
+#### Setting meta tags
+
+Meta tags could be set like to following:
+
+```
+{meta keywords="Yii,PHP,Smarty,framework"}
+```
+
+There's also dedicated block for description:
+
+```
+{description}This is my page about Smarty extension{/description}
+```
+
+#### Calling object methods
+
+Sometimes you need calling
+
+#### Importing static classes, using widgets as functions and blocks
+
+You can import additional static classes right in the template:
+
+```
+{use class="yii\helpers\Html"}
+{Html::mailto('eugenia@example.com')}
+```
+
+If you want you can set custom alias:
+
+```
+{use class="yii\helpers\Html" as="Markup"}
+{Markup::mailto('eugenia@example.com')}
+```
+
+Extension helps using widgets in convenient way converting their syntax to function calls or blocks. For regular widgets
+function could be used like the following:
+
+```
+{use class='@yii\grid\GridView' type='function'}
+{GridView dataProvider=$provider}
+```
+
+For widgets with `begin` and `end` methods such as ActiveForm it's better to use block:
+
+```
+{use class='yii\widgets\ActiveForm' type='block'}
+{ActiveForm assign='form' id='login-form' action='/form-handler' options=['class' => 'form-horizontal']}
+    {$form->field($model, 'firstName')}
+    <div class="form-group">
+        <div class="col-lg-offset-1 col-lg-11">
+            <input type="submit" value="Login" class="btn btn-primary" />
+        </div>
+    </div>
+{/ActiveForm}
+```
+
+If you're using particular widget a lot, it is a good idea to declare it in application config and remove `{use class`
+call from templates:
+
+```php
+'components' => [
+    'view' => [
+        // ...
+        'renderers' => [
+            'tpl' => [
+                'class' => 'yii\smarty\ViewRenderer',
+                'widgets' => [
+                    'blocks' => [
+                        'ActiveForm' => '\yii\widgets\ActiveForm',
+                    ],
+                ],
+            ],
+        ],
+    ],
+],
+```
+
+#### Referencing other templates
+
+There are two main ways of referencing templates in `include` and `extends` statements:
+
+```
+{include 'comment.tpl'}
+{extends 'post.tpl'}
+
+{include '@app/views/snippets/avatar.tpl'}
+{extends '@app/views/layouts/2columns.tpl'}
+```
+
+In the first case the view will be searched relatively to the current template path. For `comment.tpl` and `post.tpl`
+that means these will be searched in the same directory as the currently rendered template.
+
+In the second case we're using path aliases. All the Yii aliases such as `@app` are available by default.
+
+#### CSS, JavaScript and asset bundles
+
+In order to register JavaScript and CSS files the following syntax could be used:
+
+```
+{registerJsFile url='http://maps.google.com/maps/api/js?sensor=false' position='POS_END'}
+{registerCssFile url='@assets/css/normalizer.css'}
+```
+
+If you need JavaScript and CSS directly in the template there are convenient blocks:
+
+```
+{registerJs key='show' position='POS_LOAD'}
+    $("span.show").replaceWith('<div class="show">');
+{/registerJs}
+
+{registerCss}
+div.header {
+    background-color: #3366bd;
+    color: white;
+}
+{/registerCss}
+```
+
+Asset bundles could be registered the following way:
+
+```
+{use class="yii\web\JqueryAsset"}
+{JqueryAsset::register($this)|void}
+```
+
+Here we're using `void` modifier because we don't need method call result.
+
+#### URLs
+
+There are two functions you can use for building URLs:
+
+```php
+<a href="{path route='blog/view' alias=$post.alias}">{$post.title}</a>
+<a href="{url route='blog/view' alias=$post.alias}">{$post.title}</a>
+```
+
+`path` generates relative URL while `url` generates absolute one. Internally both are using [[\yii\helpers\Url]].
+
+#### Additional variables
+
+Within Smarty templates the following variables are always defined:
+
+- `$app`, which equates to `\Yii::$app`
+- `$this`, which equates to the current `View` object
+
+#### Accessing config params
+
+Yii parameters that are available in your application through `Yii::$app->params->something` could be used the following
+way:
+
+```
+`{#something#}`
+```
+Working with Third-Party Code
+=============================
+
+From time to time, you may need to use some third-party code in your Yii applications. Or you may want to
+use Yii as a library in some third-party systems. In this section, we will show how to achieve these goals.
+
+
+Using Third-Party Libraries in Yii <a name="using-libs-in-yii"></a>
+----------------------------------
+
+To use a third-party library in a Yii application, you mainly need to make sure the classes in the library
+are properly included or can be autoloaded.
+
+### Using Composer Packages <a name="using-composer-packages"></a>
+
+Many third-party libraries are released in terms of [Composer](https://getcomposer.org/) packages.
+You can install such libraries by taking the following two simple steps:
+
+1. modify the `composer.json` file of your application and specify which Composer packages you want to install.
+2. run `composer install` to install the specified packages.
+
+The classes in the installed Composer packages can be autoloaded using the Composer autoloader. Make sure
+the [entry script](structure-entry-scripts.md) of your application contains the following lines to install
+the Composer autoloader:
+
+```php
+// install Composer autoloader
+require(__DIR__ . '/../vendor/autoload.php');
+
+// include Yii class file
+require(__DIR__ . '/../vendor/yiisoft/yii2/Yii.php');
+```
+
+### Using Downloaded Libraries <a name="using-downloaded-libs"></a>
+
+If a library is not released as a Composer package, you should follow its installation instructions to install it.
+In most cases, you will need to download a release file manually and unpack it in the `BasePath/vendor` directory,
+where `BasePath` represents the [base path](structure-applications.md#basePath) of your application.
+
+If a library carries its own class autoloader, you may install it in the [entry script](structure-entry-scripts.md)
+of your application. It is recommended the installation is done before you include the `Yii.php` file so that
+the Yii class autoloader can take precedence in autoloading classes.
+
+If a library does not provide a class autoloader, but its class naming follows [PSR-4](http://www.php-fig.org/psr/psr-4/),
+you may use the Yii class autoloader to autoload the classes. All you need to do is just to declare a
+[root alias](concept-aliases.md#defining-aliases) for each root namespace used in its classes. For example,
+assume you have installed a library in the directory `vendor/foo/bar`, and the library classes are under
+the `xyz` root namespace. You can include the following code in your application configuration:
+
+```php
+[
+    'aliases' => [
+        '@xyz' => '@vendor/foo/bar',
+    ],
+]
+```
+
+If neither of the above is the case, it is likely that the library relies on PHP include path configuration to
+correctly locate and include class files. Simply follow its instruction on how to configure the PHP include path.
+
+In the worst case when the library requires explicitly including every class file, you can use the following method
+to include the classes on demand:
+
+* Identify which classes the library contains.
+* List the classes and the corresponding file paths in `Yii::$classMap` in the [entry script](structure-entry-scripts.md)
+  of the application. For example,
+```php
+Yii::$classMap['Class1'] = 'path/to/Class1.php';
+Yii::$classMap['Class2'] = 'path/to/Class2.php';
+```
+
+
+Using Yii in Third-Party Systems <a name="using-yii-in-others"></a>
+--------------------------------
+
+Because Yii provides many excellent features, sometimes you may want to use some of its features to support
+developing or enhancing 3rd-party systems, such as WordPress, Joomla, or applications developed using other PHP
+frameworks. For example, you may want to use the [[yii\helpers\ArrayHelper]] class or use the
+[Active Record](db-active-record.md) feature in a third-party system. To achieve this goal, you mainly need to
+take two steps: install Yii, and bootstrap Yii.
+
+If the third-party system uses Composer to manage its dependencies, you can simply run the following commands
+to install Yii:
+
+    composer global require "fxp/composer-asset-plugin:1.0.0-beta4"
+    composer require "yiisoft/yii2:*"
+    composer install
+
+The first command installs the [composer asset plugin](https://github.com/francoispluchino/composer-asset-plugin/)
+which allows managing bower and npm package dependencies through Composer. Even if you only want to use the database
+layer or other non-asset related features of Yii, this is required to install the Yii composer package.
+See also the general [section about installing Yii](start-installation.md#installing-via-composer) for more information
+on Composer and solution to possible issues popping up during the installation.
+
+Otherwise, you can [download](http://www.yiiframework.com/download/) the Yii release file and unpack it in
+the `BasePath/vendor` directory.
+
+Next, you should modify the entry script of the 3rd-party system by including the following code at the beginning:
+
+```php
+require(__DIR__ . '/../vendor/yiisoft/yii2/Yii.php');
+
+$yiiConfig = require(__DIR__ . '/../config/yii/web.php');
+new yii\web\Application($yiiConfig); // Do NOT call run() here
+```
+
+As you can see, the code above is very similar to that in the [entry script](structure-entry-scripts.md) of
+a typical Yii application. The only difference is that after the application instance is created, the `run()` method
+is not called. This is because by calling `run()`, Yii will take over the control of the request handling workflow
+which is not needed in this case and already handled by the existing application.
+
+Like in a Yii application, you should configure the application instance based on the environment running
+the third-party system. For example, to use the [Active Record](db-active-record.md) feature, you need to configure
+the `db` [application component](structure-application-components.md) with the DB connection setting used by the third-party system.
+
+Now you can use most features provided by Yii. For example, you can create Active Record classes and use them
+to work with databases.
+
+
+Using Yii 2 with Yii 1 <a name="using-both-yii2-yii1"></a>
+----------------------
+
+If you were using Yii 1 previously, it is likely you have a running Yii 1 application. Instead of rewriting
+the whole application in Yii 2, you may just want to enhance it using some of the features only available in Yii 2.
+This can be achieved as described below.
+
+> Note: Yii 2 requires PHP 5.4 or above. You should make sure that both your server and the existing application
+> support this.
+
+First, install Yii 2 in your existing application by following the instructions given in the [last subsection](#using-yii-in-others).
+
+Second, modify the entry script of the application as follows,
+
+```php
+// include the customized Yii class described below
+require(__DIR__ . '/../components/Yii.php');
+
+// configuration for Yii 2 application
+$yii2Config = require(__DIR__ . '/../config/yii2/web.php');
+new yii\web\Application($yii2Config); // Do NOT call run()
+
+// configuration for Yii 1 application
+$yii1Config = require(__DIR__ . '/../config/yii1/main.php');
+Yii::createWebApplication($yii1Config)->run();
+```
+
+Because both Yii 1 and Yii 2 have the `Yii` class, you should create a customized version to combine them.
+The above code includes the customized `Yii` class file, which can be created as follows.
+
+```php
+$yii2path = '/path/to/yii2';
+require($yii2path . '/BaseYii.php'); // Yii 2.x
+
+$yii1path = '/path/to/yii1';
+require($yii1path . '/YiiBase.php'); // Yii 1.x
+
+class Yii extends \yii\BaseYii
+{
+    // copy-paste the code from YiiBase (1.x) here
+}
+
+Yii::$classMap = include($yii2path . '/classes.php');
+// register Yii2 autoloader via Yii1
+Yii::registerAutoloader(['Yii', 'autoload']);
+// create the dependency injection container
+Yii::$container = new yii\di\Container;
+```
+
+That's all! Now in any part of your code, you can use `Yii::$app` to access the Yii 2 application instance, while
+`Yii::app()` will give you the Yii 1 application instance:
+
+```php
+echo get_class(Yii::app()); // outputs 'CWebApplication'
+echo get_class(Yii::$app);  // outputs 'yii\web\Application'
+```
+Bootstrap Widgets
+=================
+
+> Note: This section is under development.
+
+Out of the box, Yii includes support for the [Bootstrap 3](http://getbootstrap.com/) markup and components framework
+(also known as "Twitter Bootstrap"). Bootstrap is an excellent, responsive framework that can greatly speed up the
+client-side of your development process.
+
+The core of Bootstrap is represented by two parts:
+
+- CSS basics, such as a grid layout system, typography, helper classes, and responsive utilities.
+- Ready to use components, such as forms, menus, pagination, modal boxes, tabs etc.
+
+Basics
+------
+
+Yii doesn't wrap the bootstrap basics into PHP code since HTML is very simple by itself in this case. You can find details
+about using the basics at [bootstrap documentation website](http://getbootstrap.com/css/). Still Yii provides a
+convenient way to include bootstrap assets in your pages with a single line added to `AppAsset.php` located in your
+`@app/assets` directory:
+
+```php
+public $depends = [
+    'yii\web\YiiAsset',
+    'yii\bootstrap\BootstrapAsset', // this line
+];
+```
+
+Using bootstrap through Yii asset manager allows you to minimize its resources and combine with your own resources when
+needed.
+
+Yii widgets
+-----------
+
+Most complex bootstrap components are wrapped into Yii widgets to allow more robust syntax and integrate with
+framework features. All widgets belong to `\yii\bootstrap` namespace:
+
+- [[yii\bootstrap\ActiveForm|ActiveForm]]
+- [[yii\bootstrap\Alert|Alert]]
+- [[yii\bootstrap\Button|Button]]
+- [[yii\bootstrap\ButtonDropdown|ButtonDropdown]]
+- [[yii\bootstrap\ButtonGroup|ButtonGroup]]
+- [[yii\bootstrap\Carousel|Carousel]]
+- [[yii\bootstrap\Collapse|Collapse]]
+- [[yii\bootstrap\Dropdown|Dropdown]]
+- [[yii\bootstrap\Modal|Modal]]
+- [[yii\bootstrap\Nav|Nav]]
+- [[yii\bootstrap\NavBar|NavBar]]
+- [[yii\bootstrap\Progress|Progress]]
+- [[yii\bootstrap\Tabs|Tabs]]
+
+
+Using the .less files of Bootstrap directly
+-------------------------------------------
+
+If you want to include the [Bootstrap css directly in your less files](http://getbootstrap.com/getting-started/#customizing)
+you may need to disable the original bootstrap css files to be loaded.
+You can do this by setting the css property of the [[yii\bootstrap\BootstrapAsset|BootstrapAsset]] to be empty.
+For this you need to configure the `assetManager` [application component](structure-application-components.md) as follows:
+
+```php
+    'assetManager' => [
+        'bundles' => [
+            'yii\bootstrap\BootstrapAsset' => [
+                'css' => [],
+            ]
+        ]
+    ]
+```
+jQuery UI Widgets
+=================
+
+> Note: This section is under development.
+
+Yii includes support for the [jQuery UI](http://api.jqueryui.com/) library in an official extension. jQuery UI is
+a curated set of user interface interactions, effects, widgets, and themes built on top of the jQuery JavaScript Library.
+
+Installation
+------------
+
+The preferred way to install the extension is through [composer](http://getcomposer.org/download/).
+
+Either run
+
+```
+php composer.phar require --prefer-dist yiisoft/yii2-jui "*"
+```
+
+or add
+
+```
+"yiisoft/yii2-jui": "*"
+```
+
+to the require section of your `composer.json` file.
+
+Yii widgets
+-----------
+
+Most complex jQuery UI components are wrapped into Yii widgets to allow more robust syntax and integrate with
+framework features. All widgets belong to `\yii\jui` namespace:
+
+- [[yii\jui\Accordion|Accordion]]
+- [[yii\jui\AutoComplete|AutoComplete]]
+- [[yii\jui\DatePicker|DatePicker]]
+- [[yii\jui\Dialog|Dialog]]
+- [[yii\jui\Draggable|Draggable]]
+- [[yii\jui\Droppable|Droppable]]
+- [[yii\jui\Menu|Menu]]
+- [[yii\jui\ProgressBar|ProgressBar]]
+- [[yii\jui\Resizable|Resizable]]
+- [[yii\jui\Selectable|Selectable]]
+- [[yii\jui\Slider|Slider]]
+- [[yii\jui\SliderInput|SliderInput]]
+- [[yii\jui\Sortable|Sortable]]
+- [[yii\jui\Spinner|Spinner]]
+- [[yii\jui\Tabs|Tabs]]
+Helpers
+=======
+
+> Note: This section is under development.
+
+Yii provides many classes that help simplify common coding tasks, such as string or array manipulations,
+HTML code generation, and so on. These helper classes are organized under the `yii\helpers` namespace and
+are all static classes (meaning they contain only static properties and methods and should not be instantiated).
+
+You use a helper class by directly calling one of its static methods, like the following:
+
+```php
+use yii\helpers\Html;
+
+echo Html::encode('Test > test');
+```
+
+> Note: To support [customizing helper classes](#customizing-helper-classes), Yii breaks each core helper class
+  into two classes: a base class (e.g. `BaseArrayHelper`) and a concrete class (e.g. `ArrayHelper`).
+  When you use a helper, you should only use the concrete version and never use the base class.
+
+
+Core Helper Classes
+-------------------
+
+The following core helper classes are provided in the Yii releases:
+
+- [ArrayHelper](helper-array.md)
+- Console
+- FileHelper
+- [Html](helper-html.md)
+- HtmlPurifier
+- Image
+- Inflector
+- Json
+- Markdown
+- Security
+- StringHelper
+- [Url](helper-url.md)
+- VarDumper
+
+
+Customizing Helper Classes <a name="customizing-helper-classes"></a>
+--------------------------
+
+To customize a core helper class (e.g. [[yii\helpers\ArrayHelper]]), you should create a new class extending
+from the helpers corresponding base class (e.g. [[yii\helpers\BaseArrayHelper]]) and name your class the same
+as the corresponding concrete class (e.g. [[yii\helpers\ArrayHelper]]), including its namespace. This class
+will then be set up to replace the original implementation of the framework.
+
+The following example shows how to customize the [[yii\helpers\ArrayHelper::merge()|merge()]] method of the
+[[yii\helpers\ArrayHelper]] class:
+
+```php
+<?php
+
+namespace yii\helpers;
+
+class ArrayHelper extends BaseArrayHelper
+{
+    public static function merge($a, $b)
+    {
+        // your custom implementation
+    }
+}
+```
+
+Save your class in a file named `ArrayHelper.php`. The file can be in any directory, for example `@app/components`.
+
+Next, in your application's [entry script](structure-entry-scripts.md), add the following line of code
+after including the `yii.php` file to tell the [Yii class autoloader](concept-autoloading.md) to load your custom
+class instead of the original helper class from the framework:
+
+```php
+Yii::$classMap['yii\helpers\ArrayHelper'] = '@app/components/ArrayHelper.php';
+```
+
+Note that customizing of helper classes is only useful if you want to change the behavior of an existing function
+of the helpers. If you want to add additional functions to use in your application you may better create a separate
+helper for that.
+ArrayHelper
+===========
+
+Additionally to [rich set of PHP array functions](http://php.net/manual/en/book.array.php) Yii array helper provides
+extra static methods allowing you to deal with arrays more efficiently.
+
+
+## Getting Values <a name="getting-values"></a>
+
+Retrieving values from an array, an object or a complex structure consisting of both using standard PHP is quite
+repetitive. You have to check if key exists with `isset` first, then if it does you're getting it, if not,
+providing default value:
+
+```php
+class User
+{
+    public $name = 'Alex';
+}
+
+$array = [
+    'foo' => [
+        'bar' => new User(),
+    ]
+];
+
+$value = isset($array['foo']['bar']->name) ? $array['foo']['bar']->name : null;
+```
+
+Yii provides a very convenient method to do it:
+
+```php
+$value = ArrayHelper::getValue($array, 'foo.bar.name');
+```
+
+First method argument is where we're getting value from. Second argument specifies how to get the data. It could be one
+of the following:
+
+- Name of array key or object property to retrieve value from.
+- Set of dot separated array keys or object property names. The one we've used in the example above.
+- A callback returning a value.
+
+The callback should be the following:
+
+```php
+$fullName = ArrayHelper::getValue($user, function ($user, $defaultValue) {
+    return $user->firstName . ' ' . $user->lastName;
+});
+```
+
+Third optional argument is default value which is `null` if not specified. Could be used as follows:
+
+```php
+$username = ArrayHelper::getValue($comment, 'user.username', 'Unknown');
+```
+
+In case you want to get the value and then immediately remove it from array you can use `remove` method:
+
+```php
+$array = ['type' => 'A', 'options' => [1, 2]];
+$type = ArrayHelper::remove($array, 'type');
+```
+
+After executing the code `$array` will contain `['options' => [1, 2]]` and `$type` will be `A`. Note that unlike
+`getValue` method, `remove` supports simple key names only.
+
+
+## Checking Existence of Keys <a name="checking-existence-of-keys"></a>
+
+`ArrayHelper::keyExists` works the same way as [array_key_exists](http://php.net/manual/en/function.array-key-exists.php)
+except that it also supports case-insensitive key comparison. For example,
+
+```php
+$data1 = [
+    'userName' => 'Alex',
+];
+
+$data2 = [
+    'username' => 'Carsten',
+];
+
+if (!ArrayHelper::keyExists('username', $data1, false) || !ArrayHelper::keyExists('username', $data2, false)) {
+    echo "Please provide username.";
+}
+```
+
+## Retrieving Columns <a name="retrieving-columns"></a>
+
+Often you need to get a column of values from array of data rows or objects. Common example is getting a list of IDs.
+
+```php
+$data = [
+    ['id' => '123', 'data' => 'abc'],
+    ['id' => '345', 'data' => 'def'],
+];
+$ids = ArrayHelper::getColumn($array, 'id');
+```
+
+The result will be `['123', '345']`.
+
+If additional transformations are required or the way of getting value is complex, second argument could be specified
+as an anonymous function:
+
+```php
+$result = ArrayHelper::getColumn($array, function ($element) {
+    return $element['id'];
+});
+```
+
+
+## Re-indexing Arrays <a name="reindexing-arrays"></a>
+
+In order to index an array according to a specified key, the `index` method can be used. The input array should be
+multidimensional or an array of objects. The key can be a key name of the sub-array, a property name of object, or
+an anonymous function which returns the key value given an array element.
+
+If a key value is null, the corresponding array element will be discarded and not put in the result. For example,
+
+```php
+$array = [
+    ['id' => '123', 'data' => 'abc'],
+    ['id' => '345', 'data' => 'def'],
+];
+$result = ArrayHelper::index($array, 'id');
+// the result is:
+// [
+//     '123' => ['id' => '123', 'data' => 'abc'],
+//     '345' => ['id' => '345', 'data' => 'def'],
+// ]
+
+// using anonymous function
+$result = ArrayHelper::index($array, function ($element) {
+    return $element['id'];
+});
+```
+
+
+## Building Maps <a name="building-maps"></a>
+
+In order to build a map (key-value pairs) from a multidimensional array or an array of objects you can use `map` method.
+The `$from` and `$to` parameters specify the key names or property names to set up the map. Optionally, one can further
+group the map according to a grouping field `$group`. For example,
+
+```php
+$array = [
+    ['id' => '123', 'name' => 'aaa', 'class' => 'x'],
+    ['id' => '124', 'name' => 'bbb', 'class' => 'x'],
+    ['id' => '345', 'name' => 'ccc', 'class' => 'y'],
+);
+
+$result = ArrayHelper::map($array, 'id', 'name');
+// the result is:
+// [
+//     '123' => 'aaa',
+//     '124' => 'bbb',
+//     '345' => 'ccc',
+// ]
+
+$result = ArrayHelper::map($array, 'id', 'name', 'class');
+// the result is:
+// [
+//     'x' => [
+//         '123' => 'aaa',
+//         '124' => 'bbb',
+//     ],
+//     'y' => [
+//         '345' => 'ccc',
+//     ],
+// ]
+```
+
+
+## Multidimensional Sorting <a name="multidimensional-sorting"></a>
+
+`multisort` method helps to sort an array of objects or nested arrays by one or several keys. For example,
+
+```php
+$data = [
+    ['age' => 30, 'name' => 'Alexander'],
+    ['age' => 30, 'name' => 'Brian'],
+    ['age' => 19, 'name' => 'Barney'],
+];
+ArrayHelper::multisort($data, ['age', 'name'], [SORT_ASC, SORT_DESC]);
+```
+
+After sorting we'll get the following in `$data`:
+
+```php
+[
+    ['age' => 19, 'name' => 'Barney'],
+    ['age' => 30, 'name' => 'Brian'],
+    ['age' => 30, 'name' => 'Alexander'],
+];
+```
+
+Second argument that specifies keys to sort by can be a string if it's a single key, an array in case of multiple keys
+or an anonymous function like the following one:
+
+```php
+ArrayHelper::multisort($data, function($item) {
+    return isset($item['age']) ? ['age', 'name'] : 'name';
+});
+```
+
+Third argument is direction. In case of sorting by a single key it could be either `SORT_ASC` or
+`SORT_DESC`. If sorting by multiple values you can sort each value differently by providing an array of
+sort direction.
+
+Last argument is PHP sort flag that could take the same values as the ones passed to
+PHP [sort()](http://php.net/manual/en/function.sort.php).
+
+
+## Detecting Array Types <a name="detecting-array-types"></a>
+
+It is handy to know whether an array is indexed or an associative. Here's an example:
+
+```php
+// no keys specified
+$indexed = ['Qiang', 'Paul'];
+echo ArrayHelper::isIndexed($indexed);
+
+// all keys are strings
+$associative = ['framework' => 'Yii', 'version' => '2.0'];
+echo ArrayHelper::isAssociative($associative);
+```
+
+
+## HTML Encoding and Decoding Values <a name="html-encoding-values"></a>
+
+In order to encode or decode special characters in an array of strings into HTML entities you can use the following:
+
+```php
+$encoded = ArrayHelper::htmlEncode($data);
+$decoded = ArrayHelper::htmlDecode($data);
+```
+
+Only values will be encoded by default. By passing second argument as `false` you can encode array's keys as well.
+Encoding will use application charset and could be changed via third argument.
+
+
+## Merging Arrays <a name="merging-arrays"></a>
+
+```php
+  /**
+    * Merges two or more arrays into one recursively.
+    * If each array has an element with the same string key value, the latter
+    * will overwrite the former (different from array_merge_recursive).
+    * Recursive merging will be conducted if both arrays have an element of array
+    * type and are having the same key.
+    * For integer-keyed elements, the elements from the latter array will
+    * be appended to the former array.
+    * @param array $a array to be merged to
+    * @param array $b array to be merged from. You can specify additional
+    * arrays via third argument, fourth argument etc.
+    * @return array the merged array (the original arrays are not changed.)
+    */
+    public static function merge($a, $b)
+```
+
+
+## Converting Objects to Arrays <a name="converting-objects-to-arrays"></a>
+
+Often you need to convert an object or an array of objects into an array. The most common case is converting active record
+models in order to serve data arrays via REST API or use it otherwise. The following code could be used to do it:
+
+```php
+$posts = Post::find()->limit(10)->all();
+$data = ArrayHelper::toArray($post, [
+    'app\models\Post' => [
+        'id',
+        'title',
+        // the key name in array result => property name
+        'createTime' => 'created_at',
+        // the key name in array result => anonymous function
+        'length' => function ($post) {
+            return strlen($post->content);
+        },
+    ],
+]);
+```
+
+The first argument contains the data we want to convert. In our case we're converting a `Post` AR model.
+
+The second argument is conversion mapping per class. We're setting a mapping for `Post` model.
+Each mapping array contains a set of mappings. Each mapping could be:
+
+- A field name to include as is.
+- A key-value pair of desired array key name and model column name to take value from.
+- A key-value pair of desired array key name and a callback which returns value.
+
+The result of conversion above will be:
+
+
+```php
+[
+    'id' => 123,
+    'title' => 'test',
+    'createTime' => '2013-01-01 12:00AM',
+    'length' => 301,
+]
+```
+
+It is possible to provide default way of converting object to array for a specific class by implementing
+[[yii\base\Arrayable|Arrayable]] interface in that class.
+Html helper
+===========
+
+Every web application generates lots of HTML markup. If markup is static, it could be done efficiently by
+[mixing PHP and HTML in a single file](http://php.net/manual/en/language.basic-syntax.phpmode.php) but when it is
+generated dynamically it is starting to get tricky to handle it without extra help. Yii provides such help in a form
+of Html helper which provides a set of static methods for handling commonly used HTML tags, their options and content.
+
+> Note: If your markup is nearly static it's better to use HTML directly. There's no need to wrap absolutely everything
+  with Html helper calls.
+
+
+## Basics <a name="basics"></a>
+
+Since building dynamic HTML by string concatenation is getting messy very fast, Yii provides a set of methods to
+manipulate tag options and build tags based on these options.
+
+
+### Generating Tags <a name="generating-tags"></a>
+
+The code generating a tag looks like the following:
+
+```php
+<?= Html::tag('p', Html::encode($user->name), ['class' => 'username']) ?>
+```
+
+The first argument is tag name. Second one is content to be enclosed between the start and end tags. Note that we are
+using `Html::encode`. That's because content isn't encoded automatically to allow using HTML when needed. Third one is an
+array of HTML options or, in other words, tag attributes. In this array key is the name of the attribute such as `class`,
+`href` or `target` and a value is its value.
+
+The code above will generate the following HTML:
+
+```html
+<p class="username">samdark</p>
+```
+
+In case you need just start tag or just closing tag you can use `Html::beginTag()` and `Html::endTag()` methods.
+
+Options are used in many methods of Html helper and various widgets. In all these cases there is some extra handling to
+know about:
+
+- If a value is null, the corresponding attribute will not be rendered.
+- Attributes whose values are of boolean type will be treated as
+  [boolean attributes](http://www.w3.org/TR/html5/infrastructure.html#boolean-attributes).
+- The values of attributes will be HTML-encoded using [[yii\helpers\Html::encode()|Html::encode()]].
+- The "data" attribute could receive an array. In this case, it will be "expanded" and a list data attributes will be
+  rendered i.e. `'data' => ['id' => 1, 'name' => 'yii']` becomes `data-id="1" data-name="yii"`.
+- The "data" attribute could receive JSON. It is handled the same way as array i.e.
+  `'data' => ['params' => ['id' => 1, 'name' => 'yii'], 'status' => 'ok']` becomes
+  `data-params='{"id":1,"name":"yii"}' data-status="ok"`.
+
+
+### Forming CSS Classes and Styles <a name="forming-css"></a>
+
+When building options for HTML tag we're often starting with defaults which we need to modify. In order to add or
+remove CSS class you can use the following:
+
+```php
+$options = ['class' => 'btn btn-default'];
+
+if ($type === 'success') {
+    Html::removeCssClass($options, 'btn-default');
+    Html::addCssClass($options, 'btn-success');
+}
+
+echo Html::tag('div', 'Pwede na', $options);
+
+// in case of $type of 'success' it will render
+// <div class="btn btn-success">Pwede na</div>
+```
+
+In order to do the same with styles for the `style` attribute:
+
+```php
+$options = ['style' => ['width' => '100px', 'height' => '100px']];
+
+// gives style="width: 100px; height: 200px; position: absolute;"
+Html::addCssStyle($options, 'height: 200px; positon: absolute;');
+
+// gives style="position: absolute;"
+Html::removeCssStyle($options, ['width', 'height']);
+```
+
+When using [[yii\helpers\Html::addCssStyle()|addCssStyle()]] you can specify either an array of key-value pairs
+corresponding to CSS property names and values or a string such as `width: 100px; height: 200px;`. These formats
+could be converted there and forth by using [[yii\helpers\Html::cssStyleFromArray()|cssStyleFromArray()]] and
+[[yii\helpers\Html::cssStyleToArray()|cssStyleToArray()]]. The [[yii\helpers\Html::removeCssStyle()|removeCssStyle()]]
+method accepts an array of properties to remove. If it's going to be a single property it could be specified as string.
+
+
+### Encoding and Decoding Content <a name="encoding-and-decoding-content"></a>
+
+In order for content to be displayed properly and securely in HTML special characters in the content should be encoded.
+In PHP it's done with [htmlspecialchars](http://www.php.net/manual/en/function.htmlspecialchars.php) and
+[htmlspecialchars_decode](http://www.php.net/manual/en/function.htmlspecialchars-decode.php). The issue with using
+these methods directly is that you have to specify encoding and extra flags all the time. Since flags are the same
+all the time and encoding should match the one of the application in order to prevent security issues, Yii provides two
+compact and simple to use methods:
+
+```php
+$userName = Html::encode($user->name);
+echo $userName;
+
+$decodedUserName = Html::decode($userName);
+```
+
+
+## Forms <a name="forms"></a>
+
+Dealing with forms markup is quite repetitive and error prone. Because of that there is a group of methods to help
+dealing with them.
+
+> Note: consider using [[yii\widgets\ActiveForm|ActiveForm]] in case you deal with models and need validation.
+
+
+### Creating Forms <a name="creating-forms"></a>
+
+Form could be opened with [[yii\helpers\Html::beginForm()|beginForm()]] method like the following:
+
+```php
+<?= Html::beginForm(['order/update', 'id' => $id], 'post', ['enctype' => 'multipart/form-data']) ?>
+```
+
+First argument is the URL form will be submitted to. It could be specified in form of Yii route and parameters accepted
+by [[yii\helpers\Url::to()|Url::to()]]. Second one is method to use. `post` is default. Third one is array of options
+for the form tag. In this case we're changing the way of encoding form data in POST request to `multipart/form-data`.
+It is required in order to upload files.
+
+Closing form tag is simple:
+
+```php
+<?= Html::endForm() ?>
+```
+
+
+### Buttons <a name="buttons"></a>
+
+In order to generate buttons you can use the following code:
+
+```php
+<?= Html::button('Press me!', ['class' => 'teaser']) ?>
+<?= Html::submitButton('Submit', ['class' => 'submit']) ?>
+<?= Html::resetButton('Reset', ['class' => 'reset']) ?>
+```
+
+First argument for all three methods is button title and the second one is options. Title isn't encoded so if you're
+getting data from end user, encode it with [[yii\helpers\Html::encode()|Html::encode()]].
+
+
+### Input Fields <a name="input-fields"></a>
+
+There are two groups on input methods. The ones starting with `active` and called active inputs and the ones not starting
+with it. Active inputs are taking data from model and attribute specified while in case of regular input data is specified
+directly.
+
+The most generic methods are:
+
+```php
+type, input name, input value, options
+<?= Html::input('text', 'username', $user->name, ['class' => $username]) ?>
+
+type, model, model attribute name, options
+<?= Html::activeInput('text', $user, 'name', ['class' => $username]) ?>
+```
+
+If you know input type in advance it's more convenient to use shortcut methods:
+
+- [[yii\helpers\Html::buttonInput()]]
+- [[yii\helpers\Html::submitInput()]]
+- [[yii\helpers\Html::resetInput()]]
+- [[yii\helpers\Html::textInput()]], [[yii\helpers\Html::activeTextInput()]]
+- [[yii\helpers\Html::hiddenInput()]], [[yii\helpers\Html::activeHiddenInput()]]
+- [[yii\helpers\Html::passwordInput()]] / [[yii\helpers\Html::activePasswordInput()]]
+- [[yii\helpers\Html::fileInput()]], [[yii\helpers\Html::activeFileInput()]]
+- [[yii\helpers\Html::textarea()]], [[yii\helpers\Html::activeTextarea()]]
+
+Radios and checkboxes are a bit different in terms of method signature:
+
+```php
+<?= Html::radio('agree', true, ['label' => 'I agree']);
+<?= Html::activeRadio($model, 'agree', ['class' => 'agreement'])
+
+<?= Html::checkbox('agree', true, ['label' => 'I agree']);
+<?= Html::activeCheckbox($model, 'agree', ['class' => 'agreement'])
+```
+
+Dropdown list and list box could be rendered like the following:
+
+```php
+<?= Html::dropDownList('list', $currentUserId, ArrayHelper::map($userModels, 'id', 'name')) ?>
+<?= Html::activeDropDownList($users, 'id', ArrayHelper::map($userModels, 'id', 'name')) ?>
+
+<?= Html::listBox('list', $currentUserId, ArrayHelper::map($userModels, 'id', 'name')) ?>
+<?= Html::activeListBox($users, 'id', ArrayHelper::map($userModels, 'id', 'name')) ?>
+```
+
+First argument is the name of the input, second is the value that's currently selected and third is key-value pairs where
+array key is list value and array value is list label.
+
+If you want multiple choices to be selectable, checkbox list is a good match:
+
+```php
+<?= Html::checkboxList('roles', [16, 42], ArrayHelper::map($roleModels, 'id', 'name')) ?>
+<?= Html::activeCheckboxList($user, 'role', ArrayHelper::map($roleModels, 'id', 'name')) ?>
+```
+
+If not, use radio list:
+
+```php
+<?= Html::radioList('roles', [16, 42], ArrayHelper::map($roleModels, 'id', 'name')) ?>
+<?= Html::activeRadioList($user, 'role', ArrayHelper::map($roleModels, 'id', 'name')) ?>
+```
+
+
+### Labels and Errors <a name="labels-and-errors"></a>
+
+Same as inputs there are two methods for generating form labels. Active that's taking data from the model and non-active
+that accepts data directly:
+
+```php
+<?= Html::label('User name', 'username', ['class' => 'label username']) ?>
+<?= Html::activeLabel($user, 'username', ['class' => 'label username'])
+```
+
+In order to display form errors from a model or models as a summary you could use:
+
+```php
+<?= Html::errorSummary($posts, ['class' => 'errors']) ?>
+```
+
+To display individual error:
+
+```php
+<?= Html::error($post, 'title', ['class' => 'error']) ?>
+```
+
+
+### Input Names and Values <a name="input-names-and-values"></a>
+
+There are methods to get names, ids and values for input fields based on the model. These are mainly used internally
+but could be handy sometimes:
+
+```php
+// Post[title]
+echo Html::getInputName($post, 'title');
+
+// post-title
+echo Html::getInputId($post, 'title');
+
+// my first post
+echo Html::getAttributeValue($post, 'title');
+
+// $post->authors[0]
+echo Html::getAttributeValue($post, '[0]authors[0]');
+```
+
+In the above first argument is the model while the second one is attribute expression. In its simplest form it's
+attribute name but it could be an attribute name prefixed and/or suffixed with array indexes which are mainly used
+for tabular input:
+
+- `[0]content` is used in tabular data input to represent the "content" attribute for the first model in tabular input;
+- `dates[0]` represents the first array element of the "dates" attribute;
+- `[0]dates[0]` represents the first array element of the "dates" attribute for the first model in tabular input.
+
+In order to get attribute name without suffixes or prefixes one can use the following:
+
+```php
+// dates
+echo Html::getAttributeName('dates[0]');
+```
+
+
+## Styles and Scripts <a name="styles-and-scripts"></a>
+
+There two methods to generate tags wrapping embedded styles and scripts:
+
+```php
+<?= Html::style('.danger { color: #f00; }') ?>
+
+Gives you
+
+<style>.danger { color: #f00; }</style>
+
+
+<?= Html::script('alert("Hello!");', ['defer' => true]);
+
+Gives you
+
+<script defer>alert("Hello!");</script>
+```
+
+If you want to link external style from CSS file:
+
+```php
+<?= Html::cssFile('@web/css/ie5.css', ['condition' => 'IE 5']) ?>
+
+generates
+
+<!--[if IE 5]>
+    <link href="http://example.com/css/ie5.css" />
+<![endif]-->
+```
+
+First argument is the URL. Second is an array of options. Additionally to regular options you could specify:
+
+- `condition` to wrap `<link` with conditional comments with condition specified. Hope you won't need conditional
+  comments ever ;)
+- `noscript` could be set to `true` to wrap `<link` with `<noscript>` tag so it will be included only when there's
+  either no JavaScript support in the browser or it was disabled by the user.
+
+To link JavaScript file:
+
+```php
+<?= Html::jsFile('@web/js/main.js') ?>
+```
+
+Same as with CSS first argument specifies link to the file to be included. Options could be passed as the second argument.
+In options you can specify `condition` in the same way as in options for `cssFile`.
+
+
+## Hyperlinks <a name="hyperlinks"></a>
+
+There's a method to generate hyperlink conveniently:
+
+```php
+<?= Html::a('Profile', ['user/view', 'id' => $id], ['class' => 'profile-link']) ?>
+```
+
+The first argument is the title. It's not encoded so if you're using data got from user you need to encode it with
+`Html::encode()`. Second argument is what will be in `href` of `<a` tag. See [Url::to()](helper-url.md) for details on
+what values it accepts. Third argument is array of tag properties.
+
+In you need to generate `mailto` link you can use the following code:
+
+```php
+<?= Html::mailto('Contact us', 'admin@example.com') ?>
+```
+
+
+## Images <a name="images"></a>
+
+In order to generate image tag use the following:
+
+```php
+<?= Html::img('@web/images/logo.png', ['alt' => 'My logo']) ?>
+
+generates
+
+<img src="http://example.com/images/logo.png" alt="My logo" />
+```
+
+Aside [aliases](concept-aliases.md) the first argument can accept routes, parameters and URLs. Same way as
+[Url::to()](helper-url.md) does.
+
+
+## Lists <a name="lists"></a>
+
+Unordered list could be generated like the following:
+
+```php
+<?= Html::ul($posts, ['item' => function($item, $index) {
+    return Html::tag(
+        'li',
+        $this->render('post', ['item' => $item]),
+        ['class' => 'post']
+    );
+}]) ?>
+```
+
+In order to get ordered list use `Html::ol()` instead.
+Url Helper
+==========
+
+Url helper provides a set of static methods for managing URLs.
+
+
+## Getting Common URLs <a name="getting-common-urls"></a>
+
+There are two methods you can use to get common URLs: home URL and base URL of the current request. In order to get
+home URL use the following:
+
+```php
+$relativeHomeUrl = Url::home();
+$absoluteHomeUrl = Url::home(true);
+$httpsAbsoluteHomeUrl = Url::home('https');
+```
+
+If no parameter is passed, URL generated is relative. You can either pass `true` to get absolute URL for the current
+schema or specify schema explicitly (`https`, `http`).
+
+To get base URL of the current request use the following:
+ 
+```php
+$relativeBaseUrl = Url::base();
+$absoluteBaseUrl = Url::base(true);
+$httpsAbsoluteBaseUrl = Url::base('https');
+```
+
+The only parameter of the method works exactly the same as for `Url::home()`.
+
+
+## Creating URLs <a name="creating-urls"></a>
+
+In order to create URL to a given route use `Url::toRoute()` method. The method uses [[\yii\web\UrlManager]] to create
+a URL:
+
+```php
+$url = Url::toRoute(['product/view', 'id' => 42]);
+```
+ 
+You may specify the route as a string, e.g., `site/index`. You may also use an array if you want to specify additional
+query parameters for the URL being created. The array format must be:
+
+```php
+// generates: /index.php?r=site/index&param1=value1&param2=value2
+['site/index', 'param1' => 'value1', 'param2' => 'value2']
+```
+
+If you want to create a URL with an anchor, you can use the array format with a `#` parameter. For example,
+
+```php
+// generates: /index.php?r=site/index&param1=value1#name
+['site/index', 'param1' => 'value1', '#' => 'name']
+```
+
+A route may be either absolute or relative. An absolute route has a leading slash (e.g. `/site/index`), while a relative
+route has none (e.g. `site/index` or `index`). A relative route will be converted into an absolute one by the following rules:
+
+- If the route is an empty string, the current [[\yii\web\Controller::route|route]] will be used;
+- If the route contains no slashes at all (e.g. `index`), it is considered to be an action ID of the current controller
+  and will be prepended with [[\yii\web\Controller::uniqueId]];
+- If the route has no leading slash (e.g. `site/index`), it is considered to be a route relative to the current module
+  and will be prepended with the module's [[\yii\base\Module::uniqueId|uniqueId]].
+  
+Starting from version 2.0.2, you may specify a route in terms of an [alias](concept-aliases.md). If this is the case,
+the alias will first be converted into the actual route which will then be turned into an absolute route according
+to the above rules.
+
+Below are some examples of using this method:
+
+```php
+// /index.php?r=site/index
+echo Url::toRoute('site/index');
+
+// /index.php?r=site/index&src=ref1#name
+echo Url::toRoute(['site/index', 'src' => 'ref1', '#' => 'name']);
+
+// /index.php?r=post/edit&id=100     assume the alias "@postEdit" is defined as "post/edit"
+echo Url::toRoute(['@postEdit', 'id' => 100]);
+
+// http://www.example.com/index.php?r=site/index
+echo Url::toRoute('site/index', true);
+
+// https://www.example.com/index.php?r=site/index
+echo Url::toRoute('site/index', 'https');
+```
+
+There's another method `Url::to()` that is very similar to [[toRoute()]]. The only difference is that this method
+requires a route to be specified as an array only. If a string is given, it will be treated as a URL.
+
+The first argument could be:
+         
+- an array: [[toRoute()]] will be called to generate the URL. For example:
+  `['site/index']`, `['post/index', 'page' => 2]`. Please refer to [[toRoute()]] for more details
+  on how to specify a route.
+- a string with a leading `@`: it is treated as an alias, and the corresponding aliased string
+  will be returned.
+- an empty string: the currently requested URL will be returned;
+- a normal string: it will be returned as is.
+
+When `$scheme` is specified (either a string or true), an absolute URL with host info (obtained from
+[[\yii\web\UrlManager::hostInfo]]) will be returned. If `$url` is already an absolute URL, its scheme
+will be replaced with the specified one.
+
+Below are some usage examples:
+
+```php
+// /index.php?r=site/index
+echo Url::to(['site/index']);
+
+// /index.php?r=site/index&src=ref1#name
+echo Url::to(['site/index', 'src' => 'ref1', '#' => 'name']);
+
+// /index.php?r=post/edit&id=100     assume the alias "@postEdit" is defined as "post/edit"
+echo Url::to(['@postEdit', 'id' => 100]);
+
+// the currently requested URL
+echo Url::to();
+
+// /images/logo.gif
+echo Url::to('@web/images/logo.gif');
+
+// images/logo.gif
+echo Url::to('images/logo.gif');
+
+// http://www.example.com/images/logo.gif
+echo Url::to('@web/images/logo.gif', true);
+
+// https://www.example.com/images/logo.gif
+echo Url::to('@web/images/logo.gif', 'https');
+```
+
+Starting from version 2.0.3, you may use [[yii\helpers\Url::current()]] to create a URL based on the currently
+requested route and GET parameters. You may modify or remove some of the GET parameters or add new ones by
+passing a `$params` parameter to the method. For example,
+
+```php
+// assume $_GET = ['id' => 123, 'src' => 'google'], current route is "post/view"
+
+// /index.php?r=post/view&id=123&src=google
+echo Url::current();
+
+// /index.php?r=post/view&id=123
+echo Url::current(['src' => null]);
+// /index.php?r=post/view&id=100&src=google
+echo Url::current(['id' => 100]);
+```
+
+
+## Remember URLs <a name="remember-urls"></a>
+
+There are cases when you need to remember URL and afterwards use it during processing of the one of sequential requests.
+It can be achieved in the following way:
+ 
+```php
+// Remember current URL 
+Url::remember();
+
+// Remember URL specified. See Url::to() for argument format.
+Url::remember(['product/view', 'id' => 42]);
+
+// Remember URL specified with a name given
+Url::remember(['product/view', 'id' => 42], 'product');
+```
+
+In the next request we can get URL remembered in the following way:
+
+```php
+$url = Url::previous();
+$productUrl = Url::previous('product');
+```
+                        
+## Checking Relative URLs <a name="checking-relative-urls"></a>
+
+To find out if URL is relative i.e. it doesn't have host info part, you can use the following code:
+                             
+```php
+$isRelative = Url::isRelative('test/it');
+```
+# A
+
+## alias
+
+Alias is a string that's used by Yii to refer to the class or directory such as `@app/vendor`.
+
+## application
+
+The application is the central object during HTTP request. It contains a number of components and with these is getting info from request and dispatching it to an appropriate controller for further processing.
+
+The application object is instantiated as a singleton by the entry script. The application singleton can be accessed at any place via `\Yii::$app`.
+
+## assets
+
+Asset refers to a resource file. Typically it contains JavaScript or CSS code but can be anything else that is accessed via HTTP.
+
+## attribute
+
+An attribute is a model property (a class member variable or a magic property defined via `__get()`/`__set()`) that stores **business data**.
+
+# B
+
+## bundle
+
+Bundle, known as package in Yii 1.1, refers to a number of assets and a configuration file that describes dependencies and lists assets.
+
+# C
+
+## configuration
+
+Configuration may refer either to the process of setting properties of an object or to a configuration file that stores settings for an object or a class of objects.
+
+# E
+
+## extension
+
+Extension is a set of classes, asset bundles and configurations that adds more features to the application.
+
+# I
+
+## installation
+
+Installation is a process of preparing something to work either by following a readme file or by executing specially prepared script. In case of Yii it's setting permissions and fullfilling software requirements.
+
+# M
+
+## module
+
+Module is a sub-application which contains MVC elements by itself, such as models, views, controllers, etc. and can be used withing the main application. Typically by forwarding requests to the module instead of handling it via controllers.
+
+# N
+
+## namespace
+
+Namespace refers to a [PHP language feature](http://php.net/manual/en/language.namespaces.php) which is actively used in Yii2.
+
+# P
+
+## package
+
+[See bundle](#bundle).
+
+# V
+
+## vendor
+
+Vendor is an organization or individual developer providing code in form of extensions, modules or libraries.The Definitive Guide to Yii 2.0
+===============================
+
+This tutorial is released under the [Terms of Yii Documentation](http://www.yiiframework.com/doc/terms/).
+
+All Rights Reserved.
+
+2014 (c) Yii Software LLC.
+
+
+Introduction
+------------
+
+* [About Yii](intro-yii.md)
+* [Upgrading from Version 1.1](intro-upgrade-from-v1.md)
+
+
+Getting Started
+---------------
+
+* [Installing Yii](start-installation.md)
+* [Running Applications](start-workflow.md)
+* [Saying Hello](start-hello.md)
+* [Working with Forms](start-forms.md)
+* [Working with Databases](start-databases.md)
+* [Generating Code with Gii](start-gii.md)
+* [Looking Ahead](start-looking-ahead.md)
+
+
+Application Structure
+---------------------
+
+* [Overview](structure-overview.md)
+* [Entry Scripts](structure-entry-scripts.md)
+* [Applications](structure-applications.md)
+* [Application Components](structure-application-components.md)
+* [Controllers](structure-controllers.md)
+* [Models](structure-models.md)
+* [Views](structure-views.md)
+* [Modules](structure-modules.md)
+* [Filters](structure-filters.md)
+* [Widgets](structure-widgets.md)
+* [Assets](structure-assets.md)
+* [Extensions](structure-extensions.md)
+
+
+Handling Requests
+-----------------
+
+* [Overview](runtime-overview.md)
+* [Bootstrapping](runtime-bootstrapping.md)
+* [Routing and URL Creation](runtime-routing.md)
+* [Requests](runtime-requests.md)
+* [Responses](runtime-responses.md)
+* [Sessions and Cookies](runtime-sessions-cookies.md)
+* [Handling Errors](runtime-handling-errors.md)
+* [Logging](runtime-logging.md)
+
+
+Key Concepts
+------------
+
+* [Components](concept-components.md)
+* [Properties](concept-properties.md)
+* [Events](concept-events.md)
+* [Behaviors](concept-behaviors.md)
+* [Configurations](concept-configurations.md)
+* [Aliases](concept-aliases.md)
+* [Class Autoloading](concept-autoloading.md)
+* [Service Locator](concept-service-locator.md)
+* [Dependency Injection Container](concept-di-container.md)
+
+
+Working with Databases
+----------------------
+
+* [Data Access Objects](db-dao.md): Connecting to a database, basic queries, transactions, and schema manipulation
+* [Query Builder](db-query-builder.md): Querying the database using a simple abstraction layer
+* [Active Record](db-active-record.md): The Active Record ORM, retrieving and manipulating records, and defining relations
+* [Migrations](db-migrations.md): Apply version control to your databases in a team development environment
+* **TBD** [Sphinx](db-sphinx.md)
+* **TBD** [Redis](db-redis.md)
+* **TBD** [MongoDB](db-mongodb.md)
+* **TBD** [ElasticSearch](db-elasticsearch.md)
+
+
+Getting Data from Users
+-----------------------
+
+* [Creating Forms](input-forms.md)
+* [Validating Input](input-validation.md)
+* [Uploading Files](input-file-upload.md)
+* **TBD** [Getting Data for Multiple Models](input-multiple-models.md)
+
+
+Displaying Data
+---------------
+
+* [Data Formatting](output-formatter.md)
+* [Pagination](output-pagination.md)
+* [Sorting](output-sorting.md)
+* [Data Providers](output-data-providers.md)
+* [Data Widgets](output-data-widgets.md)
+* [Working with Client Scripts](output-client-scripts.md)
+* [Theming](output-theming.md)
+
+
+Security
+--------
+
+* [Authentication](security-authentication.md)
+* [Authorization](security-authorization.md)
+* [Working with Passwords](security-passwords.md)
+* **TBD** [Auth Clients](security-auth-clients.md)
+* [Best Practices](security-best-practices.md)
+
+
+Caching
+-------
+
+* [Overview](caching-overview.md)
+* [Data Caching](caching-data.md)
+* [Fragment Caching](caching-fragment.md)
+* [Page Caching](caching-page.md)
+* [HTTP Caching](caching-http.md)
+
+
+RESTful Web Services
+--------------------
+
+* [Quick Start](rest-quick-start.md)
+* [Resources](rest-resources.md)
+* [Controllers](rest-controllers.md)
+* [Routing](rest-routing.md)
+* [Response Formatting](rest-response-formatting.md)
+* [Authentication](rest-authentication.md)
+* [Rate Limiting](rest-rate-limiting.md)
+* [Versioning](rest-versioning.md)
+* [Error Handling](rest-error-handling.md)
+
+
+Development Tools
+-----------------
+
+* [Debug Toolbar and Debugger](tool-debugger.md)
+* [Generating Code using Gii](tool-gii.md)
+* **TBD** [Generating API Documentation](tool-api-doc.md)
+
+
+Testing
+-------
+
+* [Overview](test-overview.md)
+* [Testing environment setup](test-environment-setup.md)
+* [Unit Tests](test-unit.md)
+* [Functional Tests](test-functional.md)
+* [Acceptance Tests](test-acceptance.md)
+* [Fixtures](test-fixtures.md)
+
+
+Special Topics
+--------------
+
+* [Advanced Application Template](tutorial-advanced-app.md)
+* [Building Application from Scratch](tutorial-start-from-scratch.md)
+* [Console Commands](tutorial-console.md)
+* [Core Validators](tutorial-core-validators.md)
+* [Internationalization](tutorial-i18n.md)
+* [Mailing](tutorial-mailing.md)
+* [Performance Tuning](tutorial-performance-tuning.md)
+* [Shared Hosting Environment](tutorial-shared-hosting.md)
+* [Template Engines](tutorial-template-engines.md)
+* [Working with Third-Party Code](tutorial-yii-integration.md)
+
+
+Widgets
+-------
+
+* GridView: **TBD** link to demo page
+* ListView: **TBD** link to demo page
+* DetailView: **TBD** link to demo page
+* ActiveForm: **TBD** link to demo page
+* Pjax: **TBD** link to demo page
+* Menu: **TBD** link to demo page
+* LinkPager: **TBD** link to demo page
+* LinkSorter: **TBD** link to demo page
+* [Bootstrap Widgets](widget-bootstrap.md)
+* [jQuery UI Widgets](widget-jui.md)
+
+
+Helpers
+-------
+
+* [Overview](helper-overview.md)
+* [ArrayHelper](helper-array.md)
+* [Html](helper-html.md)
+* [Url](helper-url.md)
+
